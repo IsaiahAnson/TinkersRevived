@@ -107,7 +107,7 @@ It's free and comes as is, without warranty.
 
 ## License
 
-Not chosen yet. TinkersSatchel itself is GPL-3.0; this patch contains none of its code.
+[GPL-3.0](LICENSE). TinkersSatchel itself is GPL-3.0; this patch contains none of its code.
 
 ## Credits
 
