@@ -1,0 +1,9 @@
+bin/
+obj/
+dist/
+tests/**/bin/
+tests/**/obj/
+.superpowers/
+*.user
+.vs/
+__pycache__/
