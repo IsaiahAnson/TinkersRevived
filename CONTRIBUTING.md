@@ -1,6 +1,6 @@
 # Contributing to TinkersSatchel Unofficial Patch
 
-This patch is a one-person project by Isaiah Anson (Mentalize). Contributions are welcome under the rules below. A license hasn't been chosen yet (see the README); until one is, nobody else may publish a copy or a changed version of this patch.
+This patch is a one-person project by Isaiah Anson (Mentalize). Contributions are welcome under the rules below. The patch is licensed under GPL-3.0 (see [LICENSE](LICENSE)).
 
 - **Bug reports** are welcome as issues. Say your game version and your TinkersSatchel version, and attach `BepInEx/LogOutput.log`. Report problems with this patch here, not to ThinkInvis.
 - **Code or text from anyone else:** ask in an issue first. I only take it after we agree in writing (an issue or PR comment is enough).
