@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (not published)
+
+- Wrangler's replacement now speeds up the skill recharge of the turrets and drones it reaches: x1.4 at one stack, +0.4 per extra stack, like its attack speed bonus. TinkersSatchel 6.0.1 multiplied recharge by 0.4 at one stack, which slowed it. Off with `WranglerRechargeBoost = false` (new setting, on by default).
+
 ## 0.2.0 (not published)
 
 - Six items whose hooks game 1.5.x removed get their install and uninstall rebuilt with a replacement on the method the game uses now: Golden Gear, Wrangler, Pack Box, Go Faster, Mug and Timelost Rum. Unstable Bomb's zone hook gets one too (`RemovedHookReplacements`, #11, #10).

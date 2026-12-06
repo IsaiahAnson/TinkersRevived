@@ -78,6 +78,7 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.TauntStaleTarget) Guarded("Taunt stale target", () => TauntStaleTarget.Apply(h, mod, GameAssembly()));
             if (plan.IcarusMissingMaster) Guarded("Icarus missing master", () => IcarusMissingMaster.Apply(h, mod, GameAssembly()));
             if (plan.HeadsetNoInventory) Guarded("Headset no inventory", () => HeadsetNoInventory.Apply(h, mod));
+            RemovedHooks.WranglerBoost = plan.WranglerRechargeBoost;
             if (plan.RemovedHookReplacements) Guarded("Removed hooks", () => ApplyRemovedHooks(h, mod));
         }
 
@@ -125,7 +126,7 @@ namespace TinkersSatchelUnofficialPatch
     public sealed class Plan
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
-            HandlerLookup, RemovedHookReplacements;
+            HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true;
         public readonly List<string> StepAside = new List<string>();
 
         // The hook guard also spots the language hook, so it is needed for either change.
@@ -146,6 +147,7 @@ namespace TinkersSatchelUnofficialPatch
             // through it) and the handler lookup (the rebuilt install subscribes hooks from the same classes).
             p.HandlerLookup = s.HandlerLookup;
             p.RemovedHookReplacements = s.RemovedHookReplacements;
+            p.WranglerRechargeBoost = s.WranglerRechargeBoost;
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;

@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.0). Not published anywhere.
+**Status:** private test build (0.2.1). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -52,7 +52,7 @@ Turn it off: `HandlerLookup = false`. This also turns off the removed-hook repla
 What we saw: six TinkersSatchel items hook game methods that game 1.5.x removed or moved, so their setup can't run at all: Golden Gear, Wrangler, Pack Box, Go Faster, Mug and Timelost Rum. Unstable Bomb's zone hook doesn't fit either, because the method now returns a value.
 What this changes: at TinkersSatchel's first install, each of the six items' install and uninstall is rebuilt without its removed hook. That hook's work runs from a patch on the method the game uses now, and only while the item is installed:
 - Golden Gear: its gold count runs after `CharacterMaster.GiveMoney(uint, bool)`, which replaced `GiveMoney(uint)`.
-- Wrangler: its recharge change runs before `GenericSkill.RunRecharge(float, bool)`, which replaced `RunRecharge(float)`.
+- Wrangler: its recharge change runs before `GenericSkill.RunRecharge(float, bool)`, which replaced `RunRecharge(float)`. By default it speeds recharge up instead of slowing it (`WranglerRechargeBoost`, below).
 - Pack Box: its closed-box icon is set from `EquipmentIcon.LateUpdate`, which replaced `Update`. The game puts the open box back by itself.
 - Go Faster: its stripes on the utility skill icon come from `SkillIcon.LateUpdate`, which replaced `Update`.
 - Mug and Timelost Rum: their handling of Rex's flower runs in `AimThrowableBase.FireProjectile`, which fires it now.
@@ -93,18 +93,19 @@ Turn it on: `HeadsetNoInventory = true`.
 | `IcarusMissingMaster` | true | Reads a missing attacker master's luck as zero. Host only. |
 | `HeadsetNoInventory` | false | Skips Headset's update work for bodies with no inventory. |
 | `RemovedHookReplacements` | true | Gives the seven items above a replacement hook on the method the game uses now. Needs `ItemSetupIsolation` and `HandlerLookup`. |
+| `WranglerRechargeBoost` | true | Wrangler speeds up the skill recharge of the turrets and drones it reaches: x1.4 at one stack, +0.4 per extra stack, the same as its attack speed bonus. Off = TinkersSatchel 6.0.1's own numbers (x0.4 at one stack, which slows it). |
 
 ## What it doesn't do
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
-- It doesn't change TinkersSatchel's items, balance or settings. It doesn't turn items on; that stays in TinkersSatchel's config.
+- It doesn't change TinkersSatchel's items or settings, and only one number: Wrangler's recharge (`WranglerRechargeBoost`, below). It doesn't turn items on; that stays in TinkersSatchel's config.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
 
 ## Known limits
 
-- **Wrangler's recharge.** TinkersSatchel 6.0.1 multiplies a wrangled body's skill recharge by 40% at one stack (plus 40% per extra stack), the same numbers it adds to attack speed. At one stack that slows the recharge. The replacement keeps TinkersSatchel's math as it is.
+- **Wrangler's recharge.** TinkersSatchel 6.0.1 multiplies a wrangled body's skill recharge by 0.4 at one stack (+0.4 per extra stack), the same numbers it adds to attack speed, so at one stack the recharge gets slower while the item says it helps. Since 0.2.1 the replacement adds the bonus instead (x1.4 at one stack, x1.8 at two), which is Mentalize's balance call for our pack. Set `WranglerRechargeBoost = false` to keep TinkersSatchel's own numbers.
 - **The HUD replacements (Pack Box, Go Faster)** run on the game's HUD every frame while the item is installed. They do nothing when no one holds the item.
 
 ## Install
