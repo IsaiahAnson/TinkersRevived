@@ -10,6 +10,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using BepInEx.Configuration;
+using MonoMod.Cil;
 using TinkersRevived;
 using Cecil = Mono.Cecil;
 using Cil = Mono.Cecil.Cil;
@@ -18,7 +19,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings", "art" };
+        public static readonly string[] Modes = { "meta", "settings", "art", "slots" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -56,6 +57,7 @@ namespace ReviveTest
                     case "meta": Meta(); break;
                     case "settings": SettingsFile(); break;
                     case "art": ArtPaths(); break;
+                    case "slots": Slots(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -248,6 +250,63 @@ namespace ReviveTest
                 bundlePaths.Count == AssetPaths.All.Length && new HashSet<string>(AssetPaths.All).SetEquals(bundlePaths));
             Check("the three Addressables keys match the key lines of tools\\asset-paths.txt",
                 keys.Count == 3 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon }.SetEquals(keys));
+        }
+
+        // ---------- slots: the hidden extra-slot item's count, and the IL edit that adds it ----------
+
+        static string CalledName(Cil.Instruction i) =>
+            (i.OpCode == Cil.OpCodes.Call || i.OpCode == Cil.OpCodes.Callvirt) ? (i.Operand as Cecil.MethodReference)?.Name : null;
+
+        static void Slots()
+        {
+            Check("AddSlots(1, 2) is 3", Rules.AddSlots(1, 2) == 3);
+            Check("AddSlots(1, 0) is 1", Rules.AddSlots(1, 0) == 1);
+            Check("AddSlots(1, -3) is 1", Rules.AddSlots(1, -3) == 1);
+
+            var totalStandIn = typeof(Shapes).GetMethod(nameof(Shapes.TotalStandIn));
+            var effectiveStandIn = typeof(Shapes).GetMethod(nameof(Shapes.EffectiveStandIn));
+
+            // Review Focus 5: a game update changes the slot code. The hook must leave any other shape alone.
+            var shapes = FindType(typeof(Shapes).Assembly.Location, "ReviveTest.Shapes");
+            foreach (var name in new[] { nameof(Shapes.OnlyTotal), nameof(Shapes.TotalWithoutEffective), nameof(Shapes.TwoTotals) })
+            {
+                var md = shapes.Methods.First(m => m.Name == name);
+                var before = md.Body.Instructions.Count;
+                var applied = SlotIL.Manipulate(new ILContext(md), totalStandIn, effectiveStandIn);
+                Check($"Shapes.{name}: Manipulate returns false and changes nothing", !applied && md.Body.Instructions.Count == before);
+            }
+
+            if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
+            var inventory = FindType(RoR2Dll, "RoR2.Inventory");
+            var recalc = inventory?.Methods.FirstOrDefault(m => m.Name == "RecalculateEquipmentSetsServer" && !m.HasParameters);
+            Check("Inventory.RecalculateEquipmentSetsServer() exists", recalc != null);
+            if (recalc != null)
+            {
+                Check("Manipulate applies to the real RecalculateEquipmentSetsServer", SlotIL.Manipulate(new ILContext(recalc), totalStandIn, effectiveStandIn));
+                var ins = recalc.Body.Instructions;
+                bool Follows(string countMethod, string standIn) =>
+                    ins.Count(i => CalledName(i) == countMethod) == 1
+                    && ins.Count(i => CalledName(i) == standIn) == 1
+                    && ins.Any(i => CalledName(i) == countMethod && i.Next?.OpCode == Cil.OpCodes.Ldarg_0
+                                    && i.Next.Next?.OpCode == Cil.OpCodes.Call && CalledName(i.Next.Next) == standIn);
+                Check("after it, the one GetItemCountTotal call is followed by ldarg.0, call TotalStandIn", Follows("GetItemCountTotal", "TotalStandIn"));
+                Check("after it, the one GetItemCountEffective call is followed by ldarg.0, call EffectiveStandIn", Follows("GetItemCountEffective", "EffectiveStandIn"));
+            }
+
+            var refresh = inventory?.Methods.FirstOrDefault(m => m.Name == "RefreshInventoryStateServer" && !m.HasParameters);
+            Check("Inventory.RefreshInventoryStateServer() is public and calls RecalculateEquipmentSetsServer",
+                refresh != null && refresh.IsPublic && refresh.Body.Instructions.Any(i => CalledName(i) == "RecalculateEquipmentSetsServer"));
+            Check("Inventory.GiveItemPermanent(ItemIndex, int) exists", inventory?.Methods.Any(m => m.Name == "GiveItemPermanent" && m.Parameters.Count == 2
+                && m.Parameters[0].ParameterType.FullName == "RoR2.ItemIndex" && m.Parameters[1].ParameterType.FullName == "System.Int32") == true);
+            foreach (var count in new[] { "GetItemCountTotal", "GetItemCountEffective" })
+                Check($"Inventory.{count}(ItemDef) exists", inventory?.Methods.Any(m => m.Name == count && m.IsPublic && m.Parameters.Count == 1
+                    && m.Parameters[0].ParameterType.FullName == "RoR2.ItemDef") == true);
+            var itemDef = FindType(RoR2Dll, "RoR2.ItemDef");
+            Check("ItemDef has a non-public field deprecatedTier of type ItemTier",
+                itemDef?.Fields.Any(f => f.Name == "deprecatedTier" && !f.IsPublic && f.FieldType.FullName == "RoR2.ItemTier") == true);
+            var tag = FindType(RoR2Dll, "RoR2.ItemTag");
+            foreach (var t in new[] { "CannotSteal", "CannotCopy", "CannotDuplicate", "CannotTransform", "CannotDisable", "CannotShare", "CannotMagnify" })
+                Check("ItemTag has " + t, tag?.Fields.Any(f => f.Name == t) == true);
         }
     }
 }
