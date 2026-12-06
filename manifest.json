@@ -1,0 +1,10 @@
+{
+  "name": "TinkersSatchel_Unofficial_Patch",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/IsaiahAnson/TinkersSatchelUnofficialPatch",
+  "description": "Unofficial patch that lets the deprecated TinkersSatchel 6.0.1 finish loading on Risk of Rain 2 1.5.x. Needs TinkersSatchel installed; contains none of its files. Not made by ThinkInvis.",
+  "dependencies": [
+    "bbepis-BepInExPack-5.4.2122",
+    "ThinkInvis-TinkersSatchel-6.0.1"
+  ]
+}

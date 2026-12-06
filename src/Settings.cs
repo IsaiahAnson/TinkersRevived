@@ -1,0 +1,70 @@
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Configuration;
+
+namespace TinkersSatchelUnofficialPatch
+{
+    /// <summary>
+    /// The patch's settings file, BepInEx\config\Mentalize.TinkersSatchelUnofficialPatch.cfg. Sections are numbered because
+    /// BepInEx sorts them by name. Every PC in a multiplayer game needs the patch, because TinkersSatchel's items must load
+    /// the same way on each one; the notes below say where each change matters.
+    /// </summary>
+    public sealed class Settings
+    {
+        public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
+        public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets";
+
+        public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
+            TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false;
+
+        public static Settings Defaults() => new Settings();
+
+        /// <summary>Every setting: section, key, default, description. The harness checks the file against this list.</summary>
+        public static readonly (string section, string key, bool value, string description)[] All =
+        {
+            (Loading, "SkipOutdatedHooks", true,
+                "When one of TinkersSatchel's hooks doesn't match game 1.5.x (its language hook, Timelost Rum's item link and Unstable Bomb's " +
+                "zone hook in our pack), skip that one hook and log it, instead of letting the error stop TinkersSatchel's setup. " +
+                "Removing a hook that was skipped is ignored the same way. Every PC."),
+            (Loading, "ItemSetupIsolation", true,
+                "Run each item's setup steps on their own, so an item whose setup throws is logged and skipped and the items after it still load. Every PC."),
+            (Text, "ItemTextRefresh", true,
+                "Set TinkersSatchel's item names and descriptions again after each language change, the step its skipped language hook used to do, " +
+                "so they show as text instead of TINKERSSATCHEL_..._RENDERED tokens. Every PC."),
+            (Text, "AutoConfigUpdate", true,
+                "Replace TinkersSatchel's per-frame config update, which calls a language method game 1.5.x no longer has, with one that does the " +
+                "same work through the new method. Without it, that update throws an error every frame once the game has loaded. Every PC."),
+            (Stale, "TauntStaleTarget", true,
+                "When a taunted enemy's current target has no body left, clear that target before TinkersSatchel's taunt tick reads it. " +
+                "Matters on the host, where enemy AI runs."),
+            (Stale, "IcarusMissingMaster", true,
+                "When a hit's attacker has no master, read its luck as zero in the Icarus ignite roll instead of throwing. Host only: damage events run there."),
+            (Stale, "HeadsetNoInventory", false,
+                "Skip the Headset item's per-tick work on bodies with no inventory. Off by default: the saving hasn't been measured. Every PC."),
+        };
+
+        public static Settings Load(string path)
+        {
+            var file = new ConfigFile(path, true);
+            var s = new Settings();
+            var values = All.ToDictionary(e => e.key, e => file.Bind(e.section, e.key, e.value, e.description).Value);
+            s.SkipOutdatedHooks = values["SkipOutdatedHooks"];
+            s.ItemSetupIsolation = values["ItemSetupIsolation"];
+            s.ItemTextRefresh = values["ItemTextRefresh"];
+            s.AutoConfigUpdate = values["AutoConfigUpdate"];
+            s.TauntStaleTarget = values["TauntStaleTarget"];
+            s.IcarusMissingMaster = values["IcarusMissingMaster"];
+            s.HeadsetNoInventory = values["HeadsetNoInventory"];
+            return s;
+        }
+
+        public IEnumerable<(string key, bool value)> Values() => new[]
+        {
+            ("SkipOutdatedHooks", SkipOutdatedHooks), ("ItemSetupIsolation", ItemSetupIsolation), ("ItemTextRefresh", ItemTextRefresh),
+            ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget), ("IcarusMissingMaster", IcarusMissingMaster),
+            ("HeadsetNoInventory", HeadsetNoInventory),
+        };
+
+        public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));
+    }
+}

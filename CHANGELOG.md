@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 (not published)
+
+First build, for TinkersSatchel 6.0.1 on game 1.5.x. Similar changes ran inside the author's earlier patcher until 2026-12-05; this build hasn't run in game yet.
+
+- A TinkersSatchel hook that doesn't match the game is skipped and logged, so its setup keeps going (`SkipOutdatedHooks`).
+- Each item's setup steps run on their own (`ItemSetupIsolation`).
+- Item names and descriptions are set after each language change (`ItemTextRefresh`).
+- The per-frame config update uses the game's current language method (`AutoConfigUpdate`).
+- A taunted enemy's target with no body is cleared before the taunt tick (`TauntStaleTarget`).
+- A missing attacker master's luck reads as zero in Icarus's ignite roll (`IcarusMissingMaster`).
+- Off by default: Headset skips bodies with no inventory (`HeadsetNoInventory`).

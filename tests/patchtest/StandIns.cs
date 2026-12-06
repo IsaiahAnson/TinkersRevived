@@ -1,0 +1,222 @@
+// Stand-ins named like the real game and TinkersSatchel types, so the patch's by-name lookups find them in this
+// assembly. Each keeps only the shape the patch relies on; the Cecil checks in Program.cs tie the shapes to the real DLLs.
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
+
+namespace RoR2
+{
+    public static class RoR2Application
+    {
+        public static bool loadFinished { get; set; }
+    }
+
+    public class NetworkRuleBook { }
+
+    public class Run
+    {
+        public static Run instance { get; set; }
+        public static event Action<Run> onRunStartGlobal;
+        public static void RaiseRunStart(Run r) => onRunStartGlobal?.Invoke(r);
+
+        public NetworkRuleBook networkRuleBookComponent = new NetworkRuleBook();
+        public NetworkRuleBook LastRuleBook;
+        public int RuleBookUpdates, DropTables;
+        void OnRuleBookUpdated(NetworkRuleBook book) { RuleBookUpdates++; LastRuleBook = book; }
+        public void BuildDropTable() { DropTables++; }
+    }
+
+    public class HealthComponent { public bool alive { get; set; } = true; }
+    public class Inventory { }
+
+    public class CharacterBody
+    {
+        public HealthComponent healthComponent { get; set; } = new HealthComponent();
+        public Inventory inventory { get; set; }
+        public int Recalcs;
+        public void RecalculateStats() { Recalcs++; }
+    }
+
+    public class CharacterMaster
+    {
+        public static readonly List<CharacterMaster> All = new List<CharacterMaster>();
+        public static ReadOnlyCollection<CharacterMaster> readOnlyInstancesList => All.AsReadOnly();
+        public CharacterBody Body;
+        public bool hasBody => Body != null;
+        public CharacterBody GetBody() => Body;
+        public float luck { get; set; }
+    }
+
+    public class DamageReport { public CharacterMaster attackerMaster; }
+
+    public static class Language
+    {
+        public static string currentLanguageName { get; set; } = "en";
+        public static int Calls;
+        public static bool LastForce;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void SetCurrentLanguage(string newCurrentLanguageName, bool forceUnloadCurrentLanguage)
+        {
+            currentLanguageName = newCurrentLanguageName;
+            LastForce = forceUnloadCurrentLanguage;
+            Calls++;
+        }
+    }
+
+    public class MapZone
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public bool TryZoneStart(object other) => true;   // returned void before game 1.5
+    }
+
+    public static class ItemCatalog
+    {
+        public static int Calls;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SetItemRelationships(object providers) { Calls++; }
+    }
+}
+
+namespace RoR2.CharacterAI
+{
+    public class BaseAI
+    {
+        public Target currentEnemy { get; } = new Target();
+
+        public class Target
+        {
+            public object gameObject { get; set; }
+            public int Resets;
+            public void Reset() { gameObject = null; Resets++; }
+        }
+    }
+}
+
+namespace ThinkInvisible.TinkersSatchel
+{
+    using RoR2;
+    using RoR2.CharacterAI;
+
+    public abstract class Module
+    {
+        public static readonly List<Module> allModules = new List<Module>();
+        public static readonly List<string> Calls = new List<string>();
+
+        public bool enabled { get; set; } = true;
+        public bool languageInstalled { get; set; }
+
+        public virtual void SetupConfig() => Calls.Add("Module.SetupConfig");
+        public virtual void SetupAttributes() => Calls.Add("Module.SetupAttributes");
+        public virtual void SetupBehavior() => Calls.Add("Module.SetupBehavior");
+        public virtual void SetupLate() => Calls.Add("Module.SetupLate");
+        public virtual void Install() => Calls.Add("Module.Install");
+        public virtual void RefreshPermanentLanguage() => Calls.Add("Module.RefreshPermanentLanguage");
+        public virtual void InstallLanguage() { Calls.Add("Module.InstallLanguage"); languageInstalled = true; }
+        public virtual void UninstallLanguage() { Calls.Add("Module.UninstallLanguage"); languageInstalled = false; }
+
+        // Same loops as TinkersSatchel 6.0.1's Module.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SetupAll_PluginAwake(IEnumerable<Module> modulesToSetup)
+        {
+            foreach (var m in modulesToSetup) m.SetupConfig();
+            foreach (var m in modulesToSetup) m.SetupAttributes();
+            foreach (var m in modulesToSetup) m.SetupBehavior();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SetupAll_PluginStart(IEnumerable<Module> modulesToSetup, bool installUnmanaged = false)
+        {
+            foreach (var m in modulesToSetup) m.SetupLate();
+            foreach (var m in modulesToSetup)
+                if (installUnmanaged || m.enabled)
+                    m.Install();
+        }
+    }
+
+    /// <summary>An item that records each step under its own class name and throws in the step named by ThrowIn.</summary>
+    public abstract class TestItem : Module
+    {
+        public static string ThrowIn;
+        public static Action<string> During;
+        void Step(string step)
+        {
+            Calls.Add(GetType().Name + "." + step);
+            During?.Invoke(GetType().Name + "." + step);
+            if (this is Broken && ThrowIn == step) throw new InvalidOperationException("stand-in failure in " + step);
+        }
+        public override void SetupConfig() => Step("SetupConfig");
+        public override void SetupAttributes() => Step("SetupAttributes");
+        public override void SetupBehavior() => Step("SetupBehavior");
+        public override void SetupLate() => Step("SetupLate");
+        public override void Install() => Step("Install");
+        public override void RefreshPermanentLanguage() => Step("RefreshPermanentLanguage");
+        public override void InstallLanguage() { Step("InstallLanguage"); languageInstalled = true; }
+        public override void UninstallLanguage() { Step("UninstallLanguage"); languageInstalled = false; }
+    }
+    public sealed class Alpha : TestItem { }
+    public sealed class Broken : TestItem { }
+    public sealed class Gamma : TestItem { }
+    public sealed class Delta : TestItem { }
+    public sealed class Epsilon : TestItem { }
+
+    public static class AutoConfigModule
+    {
+        internal static bool globalStatsDirty, globalDropsDirty, globalLanguageDirty;
+    }
+
+    public class TinkersSatchelPlugin
+    {
+        public static int OriginalRan;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Update() { OriginalRan++; }
+        public void Tick() => Update();
+    }
+
+    public class TauntDebuffController
+    {
+        BaseAI ai;
+        readonly Dictionary<CharacterBody, float> tauntTimers = new Dictionary<CharacterBody, float>();
+        public bool Taunted;
+        public bool isTaunted => Taunted;
+        public int Ticks;
+        public TauntDebuffController(BaseAI ai) { this.ai = ai; }
+
+        // The shape of the real tick: while taunted, the target's body is looked up and checked against the taunt list.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void FixedUpdate()
+        {
+            if (ai == null) return;
+            Ticks++;
+            if (isTaunted && ai.currentEnemy.gameObject != null
+                && !tauntTimers.ContainsKey(((PatchTest.FakeGameObject)ai.currentEnemy.gameObject).Body))
+                ai.currentEnemy.Reset();
+        }
+        public void Tick() => FixedUpdate();
+    }
+
+    public class IcarusTracker
+    {
+        public float LastLuck = -1f;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void GlobalEventManager_onServerDamageDealt(DamageReport report) { LastLuck = report.attackerMaster.luck; }
+        public void Hit(DamageReport report) => GlobalEventManager_onServerDamageDealt(report);
+    }
+
+    public delegate void orig_FixedUpdate(CharacterBody self);
+
+    public class Headset
+    {
+        public int ItemWork;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void CharacterBody_FixedUpdate(orig_FixedUpdate orig, CharacterBody self) { orig(self); ItemWork++; }
+        public void Tick(orig_FixedUpdate orig, CharacterBody self) => CharacterBody_FixedUpdate(orig, self);
+    }
+}
+
+namespace PatchTest
+{
+    /// <summary>Stands in for a GameObject: the taunt check reads its body through TauntStaleTarget.FindBody.</summary>
+    public sealed class FakeGameObject { public RoR2.CharacterBody Body; }
+}

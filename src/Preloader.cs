@@ -1,0 +1,136 @@
+// TinkersSatchel Unofficial Patch: a BepInEx 5 preloader patcher for Risk of Rain 2.
+// TinkersSatchel 6.0.1 (ThinkInvis, deprecated) expects the game before 1.5.0. On game 1.5.x its startup stops at a hook
+// that no longer matches the game. None of TinkersSatchel's code or files are included: its types and methods are named
+// here as strings, and the changes are made in memory once its DLL loads. Nothing is written to disk apart from this
+// patch's own settings file. Remove this DLL to undo everything.
+// AI disclosure: written with Claude (Anthropic) under the author's direction. See README.md.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using BepInEx;
+using BepInEx.Logging;
+using HarmonyLib;
+using Mono.Cecil;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("patchtest")]
+
+namespace TinkersSatchelUnofficialPatch
+{
+    public static class Preloader
+    {
+        // BepInEx patcher contract. No game DLL is changed at preload, so the target list is empty and Patch never runs.
+        public static IEnumerable<string> TargetDLLs { get; } = new string[0];
+        public static void Patch(AssemblyDefinition assembly) { }
+
+        public const string HarmonyId = "mentalize.tinkerssatchel.unofficialpatch";
+        public const string ModAssemblyName = "TinkersSatchel";
+        internal static ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("TinkersSatchel Unofficial Patch");
+        internal static Settings Config = Settings.Defaults();
+        static int seen;   // 1 once TinkersSatchel has loaded
+
+        // Runs after the preloader and before any plugin loads. TinkersSatchel sets up its items in its own Awake, so the
+        // changes have to be in place the moment its DLL loads, which a normal plugin can't guarantee.
+        public static void Finish()
+        {
+            try { Config = Settings.Load(Path.Combine(Paths.ConfigPath, Settings.FileName)); }
+            catch (Exception e) { Log.LogError("The settings file couldn't be read, so every change uses its default: " + e.Message); }
+            Log.LogInfo(Config.Summary());
+            AppDomain.CurrentDomain.AssemblyLoad += (_, e) => OnAssemblyLoad(e.LoadedAssembly);
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                OnAssemblyLoad(asm);
+        }
+
+        static void OnAssemblyLoad(Assembly asm)
+        {
+            if (NameOf(asm) != ModAssemblyName || Interlocked.Exchange(ref seen, 1) != 0) return;
+            try
+            {
+                Apply(new Harmony(HarmonyId), asm, Plan.For(Config, CompatShieldState.Read()));
+            }
+            catch (Exception e)
+            {
+                Log.LogError("Not applied: " + e);
+            }
+        }
+
+        // Everything here runs while TinkersSatchel's DLL loads, which can be inside the engine's own assembly loading:
+        // Harmony patches, reflection and event subscriptions only. Nothing on this path may create or call into Unity
+        // objects (tests\patchtest mode "loadpath" checks the built DLL for that).
+        public static void Apply(Harmony h, Assembly mod, Plan plan)
+        {
+            Log.LogInfo($"TinkersSatchel found (assembly {mod.GetName().Version})");
+            foreach (var line in plan.StepAside)
+                Log.LogInfo(line);
+            if (plan.HookGuard)
+                Guarded("Outdated hooks", () => OutdatedHookGuard.Apply(h, mod, plan.SkipOutdatedHooks,
+                    plan.ItemTextRefresh ? () => ItemTextRefresh.OnLanguageHookRejected(h, mod) : (Action)null));
+            if (plan.ItemSetupIsolation)
+            {
+                Guarded("Item setup isolation", () => ItemSetupIsolation.Apply(h, mod, "SetupAll_PluginAwake", "SetupConfig", "SetupAttributes", "SetupBehavior"));
+                Guarded("Item setup isolation", () => ItemSetupIsolation.Apply(h, mod, "SetupAll_PluginStart", "SetupLate", "Install"));
+            }
+            if (plan.AutoConfigUpdate) Guarded("Config update", () => AutoConfigUpdate.Apply(h, mod));
+            if (plan.TauntStaleTarget) Guarded("Taunt stale target", () => TauntStaleTarget.Apply(h, mod, GameAssembly()));
+            if (plan.IcarusMissingMaster) Guarded("Icarus missing master", () => IcarusMissingMaster.Apply(h, mod, GameAssembly()));
+            if (plan.HeadsetNoInventory) Guarded("Headset no inventory", () => HeadsetNoInventory.Apply(h, mod));
+        }
+
+        static void Guarded(string what, Action apply)
+        {
+            try { apply(); }
+            catch (Exception e) { Log.LogError($"{what}: not applied: {e}"); }
+        }
+
+        internal static Assembly GameAssembly() =>
+            AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => NameOf(a) == "RoR2");
+
+        internal static string NameOf(Assembly asm)
+        {
+            try { return asm.GetName().Name; }
+            catch { return null; }
+        }
+
+        internal static Exception Innermost(Exception e)
+        {
+            while (e is TargetInvocationException tie && tie.InnerException != null)
+                e = tie.InnerException;
+            return e;
+        }
+    }
+
+    /// <summary>Which changes run this launch: the settings, minus anything CompatShield already does.</summary>
+    public sealed class Plan
+    {
+        public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory;
+        public readonly List<string> StepAside = new List<string>();
+
+        // The hook guard also spots the language hook, so it is needed for either change.
+        public bool HookGuard => SkipOutdatedHooks || ItemTextRefresh;
+
+        public static Plan For(Settings s, CompatShieldState cs)
+        {
+            var p = new Plan();
+            p.SkipOutdatedHooks = Take(p, s.SkipOutdatedHooks, cs.HookShield, "SkipOutdatedHooks", "OutdatedHookGuard");
+            p.ItemSetupIsolation = Take(p, s.ItemSetupIsolation, cs.TinkersSatchelFixes, "ItemSetupIsolation", "TinkersSatchelFixes");
+            p.AutoConfigUpdate = Take(p, s.AutoConfigUpdate, cs.TinkersSatchelFixes, "AutoConfigUpdate", "TinkersSatchelFixes");
+            // CompatShield starts its own text refresh only from its outdated-hook guard, so it needs both of its settings.
+            p.ItemTextRefresh = Take(p, s.ItemTextRefresh, cs.TinkersSatchelFixes && cs.HookShield, "ItemTextRefresh", "TinkersSatchelFixes and OutdatedHookGuard");
+            p.TauntStaleTarget = Take(p, s.TauntStaleTarget, cs.ErrorLoopGuards, "TauntStaleTarget", "ErrorLoopGuards");
+            p.IcarusMissingMaster = Take(p, s.IcarusMissingMaster, cs.ErrorLoopGuards, "IcarusMissingMaster", "ErrorLoopGuards");
+            p.HeadsetNoInventory = Take(p, s.HeadsetNoInventory, cs.HeadsetCostFix, "HeadsetNoInventory", "HeadsetCostFix");
+            return p;
+        }
+
+        static bool Take(Plan p, bool wanted, bool compatShieldDoesIt, string ours, string theirs)
+        {
+            if (!wanted) return false;
+            if (!compatShieldDoesIt) return true;
+            p.StepAside.Add($"CompatShield makes the same change with {theirs} on, so {ours} is left to it");
+            return false;
+        }
+    }
+}
