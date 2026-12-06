@@ -4,6 +4,7 @@
 
 - Six items whose hooks game 1.5.x removed get their install and uninstall rebuilt with a replacement on the method the game uses now: Golden Gear, Wrangler, Pack Box, Go Faster, Mug and Timelost Rum. Unstable Bomb's zone hook gets one too (`RemovedHookReplacements`, #11, #10).
 - MonoMod finds TinkersSatchel's hook handlers by name, so a method that can't load no longer stops the other hooks in its item. This brings back Timelost Rum's void link to Mug (`HandlerLookup`, #9).
+- A replacement that keeps throwing switches itself off after 10 errors; a rebuilt hook whose handler doesn't fit the game is skipped and logged.
 - Item text, startup and hook skipping unchanged from 0.1.0; round 1 (2026-12-06) saw TinkersSatchel load and Bramble Ring show its name.
 
 ## 0.1.0 (not published)

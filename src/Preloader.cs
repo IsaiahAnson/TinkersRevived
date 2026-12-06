@@ -86,9 +86,10 @@ namespace TinkersSatchelUnofficialPatch
         static void ApplyRemovedHooks(Harmony h, Assembly mod)
         {
             var replacements = RemovedHooks.Create(h, mod);
-            ItemRebuild.Apply(h, mod, replacements);
+            // The guard's events first, so a rebuild that fails to apply can't take Unstable Bomb's replacement with it.
             OutdatedHookGuard.HookSkipped += (target, hook) => SwitchReplacement(replacements, hook, true);
             OutdatedHookGuard.RemoveIgnored += (target, hook) => SwitchReplacement(replacements, hook, false);
+            ItemRebuild.Apply(h, mod, replacements);
         }
 
         static void SwitchReplacement(Dictionary<string, Action<object, bool>> replacements, Delegate hook, bool on)
@@ -150,6 +151,9 @@ namespace TinkersSatchelUnofficialPatch
                 p.RemovedHookReplacements = false;
                 p.StepAside.Add("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup, and one of them is off or left to CompatShield, so it is off this launch");
             }
+            // Unstable Bomb's replacement switches on when this patch's hook guard skips the bomb's old hook.
+            if (p.RemovedHookReplacements && !p.SkipOutdatedHooks)
+                p.StepAside.Add("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks, which is off or left to CompatShield, so Unstable Bomb keeps its old zone behaviour this launch");
             return p;
         }
 

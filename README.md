@@ -53,14 +53,15 @@ What we saw: six TinkersSatchel items hook game methods that game 1.5.x removed 
 What this changes: at TinkersSatchel's first install, each of the six items' install and uninstall is rebuilt without its removed hook. That hook's work runs from a patch on the method the game uses now, and only while the item is installed:
 - Golden Gear: its gold count runs after `CharacterMaster.GiveMoney(uint, bool)`, which replaced `GiveMoney(uint)`.
 - Wrangler: its recharge change runs before `GenericSkill.RunRecharge(float, bool)`, which replaced `RunRecharge(float)`.
-- Pack Box: its closed-box icon is set from `EquipmentIcon.LateUpdate`, which replaced `Update`, and put back to the open box after unpacking.
+- Pack Box: its closed-box icon is set from `EquipmentIcon.LateUpdate`, which replaced `Update`. The game puts the open box back by itself.
 - Go Faster: its stripes on the utility skill icon come from `SkillIcon.LateUpdate`, which replaced `Update`.
 - Mug and Timelost Rum: their handling of Rex's flower runs in `AimThrowableBase.FireProjectile`, which fires it now.
 - Unstable Bomb: a bomb in an out-of-bounds zone is skipped the same way through `MapZone.TryZoneStart`, which returns bool since 1.5.0.
 
 The items' effects and numbers are TinkersSatchel's own; this only moves each hook to the method the game uses now. The items still have to be turned on in TinkersSatchel's own config, and turning one on or off during a game uses the same rebuilt setup.
 Who needs it: every PC, because the items have to load the same way on each. Tested: offline checks only; not tested in game yet.
-Turn it off: `RemovedHookReplacements = false`. It needs `ItemSetupIsolation` and `HandlerLookup`, and turns itself off (with a log line) when either is off.
+Turn it off: `RemovedHookReplacements = false`. It needs `ItemSetupIsolation` and `HandlerLookup`, and turns itself off (with a log line) when either is off. Unstable Bomb's part also needs `SkipOutdatedHooks`.
+If a replacement throws 10 times, it switches itself off until the game restarts and logs that. A hook in one of these items that no longer fits the game is skipped and logged, the same way `SkipOutdatedHooks` does, and the rest of the item still loads.
 
 **A taunted enemy whose target has no body**
 While an enemy is taunted, TinkersSatchel's taunt tick looks up the body of the enemy's current target. When that target is still there but has no body, the lookup fails on every physics tick.

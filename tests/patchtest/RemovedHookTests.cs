@@ -120,6 +120,25 @@ namespace PatchTest
             var findType = ItemRebuild.FindType;
             ItemRebuild.FindType = (asm, name) => name == typeof(GoneHooks).FullName ? null : findType(asm, name);   // GoneHooks plays a removed MMHOOK class
             ItemRebuild.ModPath = () => me.Location;
+
+            // Only a missing subscription in a hook assembly (MMHOOK) counts as removed; the stand-ins live in this one.
+            using (var own = Cecil.ModuleDefinition.ReadModule(me.Location))
+            {
+                var install = own.GetType("ThinkInvisible.TinkersSatchel.Rebuildable").Methods.First(x => x.Name == "Install");
+                Check("rebuild: by default a missing subscription outside MMHOOK (a soft dependency) isn't counted as a removed hook",
+                    ItemRebuild.CountRemoved(install) == 0);
+                var defaultScope = ItemRebuild.IsHookScope;
+                ItemRebuild.IsHookScope = s => s == me.GetName().Name || defaultScope(s);
+                Check("rebuild: with the stand-in assembly counted as a hook assembly, GoneHooks is the one removed hook", ItemRebuild.CountRemoved(install) == 1);
+            }
+            Check("rebuild: a handler that fits its delegate is accepted",
+                ItemRebuild.HandlerMatches(typeof(Rebuildable).GetMethod("LiveHooks_OnThing", BindingFlags.NonPublic | BindingFlags.Instance), typeof(Action<int>)));
+            Check("rebuild: a handler with other parameters, or another return type, doesn't fit (it is skipped like the hook guard does)",
+                !ItemRebuild.HandlerMatches(typeof(Rebuildable).GetMethod("LiveHooks_OnThing", BindingFlags.NonPublic | BindingFlags.Instance), typeof(Action<string>))
+                && !ItemRebuild.HandlerMatches(typeof(Rebuildable).GetMethod("LiveHooks_OnThing", BindingFlags.NonPublic | BindingFlags.Instance), typeof(Func<int, int>))
+                && !ItemRebuild.HandlerMatches(typeof(Rebuildable).GetMethod("LiveHooks_OnThing", BindingFlags.NonPublic | BindingFlags.Instance), typeof(Action<int, int>)));
+            Check("rebuild: a handler taking a base type of the delegate's parameter fits (as delegates allow)",
+                ItemRebuild.HandlerMatches(typeof(object).GetMethod("Equals", new[] { typeof(object) }), typeof(Func<string, bool>)));
             var switched = new List<string>();
             var replacements = new Dictionary<string, Action<object, bool>>
             {
@@ -253,6 +272,40 @@ namespace PatchTest
                     var parts = key.Split('.');
                     Check("rebuild real: TinkersSatchel has the handler " + key, t.GetType("ThinkInvisible.TinkersSatchel." + parts[0])?.Methods.Any(x => x.Name == parts[1]) == true);
                 }
+                // Each live hook in a rebuilt step is bound by reflection, which needs the handler to fit the hook's delegate.
+                int sigChecked = 0;
+                var sigBad = new List<string>();
+                foreach (var m in withRemoved)
+                {
+                    var ins = m.Body.Instructions;
+                    for (int i = 0; i + 2 < ins.Count; i++)
+                    {
+                        if (ins[i].OpCode.Code != Cil.Code.Ldftn || ins[i + 1].OpCode.Code != Cil.Code.Newobj || !IsSub(ins[i + 2])) continue;
+                        var sub = (Cecil.MethodReference)ins[i + 2].Operand;
+                        if (Removed(sub) || sub.DeclaringType.Scope?.Name?.StartsWith("MMHOOK") != true) continue;
+                        var handler = (Cecil.MethodReference)ins[i].Operand;
+                        var param = sub.Parameters[0].ParameterType;
+                        sigChecked++;
+                        bool fits;
+                        if (param.Scope?.Name?.StartsWith("MMHOOK") == true)
+                        {
+                            // On.* hook: the handler must take the hook delegate's parameters.
+                            var invoke = mm.GetType(param.FullName)?.Methods.FirstOrDefault(x => x.Name == "Invoke");
+                            fits = invoke != null && invoke.ReturnType.FullName == handler.ReturnType.FullName
+                                && invoke.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(handler.Parameters.Select(p => p.ParameterType.FullName));
+                        }
+                        else
+                        {
+                            // IL.* hook: MonoMod's ILContext.Manipulator, void (ILContext).
+                            fits = param.FullName == "MonoMod.Cil.ILContext/Manipulator" && handler.ReturnType.FullName == "System.Void"
+                                && handler.Parameters.Count == 1 && handler.Parameters[0].ParameterType.FullName == "MonoMod.Cil.ILContext";
+                        }
+                        if (!fits) sigBad.Add($"{m.DeclaringType.Name}.{m.Name}: {handler.Name}");
+                    }
+                }
+                foreach (var bad in sigBad) Console.WriteLine("      handler doesn't fit its MMHOOK delegate: " + bad);
+                Check($"rebuild real: every live On. and IL. hook in the rebuilt steps has a handler that fits its delegate ({sigChecked} checked)", sigChecked >= 12 && sigBad.Count == 0);
+
                 var bomb = t.GetType("ThinkInvisible.TinkersSatchel.UnstableBomb");
                 Check("rebuild real: Unstable Bomb subscribes its zone handler to MapZone.TryZoneStart (switched by the hook guard, not rebuilt)",
                     Body(Method(bomb, "Install")).Any(i => IsSub(i) && ((Cecil.MethodReference)i.Operand).FullName.Contains("On.RoR2.MapZone::add_TryZoneStart")));
@@ -402,6 +455,20 @@ namespace PatchTest
             Check("removed: and that turns the replacement on for the same item", RemovedHooks.Active(RemovedHooks.UnstableBombKey) == bombItem && !zone.TryZoneStart(bomb));
             Check("removed: removing the skipped hook turns it off again", NoThrow(() => HookEndpointManager.Remove(zoneStart, oldShape))
                 && RemovedHooks.Active(RemovedHooks.UnstableBombKey) == null && zone.TryZoneStart(bomb));
+
+            // A replacement that keeps throwing is switched off after SwitchOffAfter errors, and the game's own code still runs.
+            var componentOf = RemovedHooks.ComponentOf;
+            RemovedHooks.ComponentOf = (o, ty) => throw new InvalidOperationException("stand-in failure");
+            set[RemovedHooks.WranglerKey](w, true);
+            bool ranEachTime = true;
+            for (int i = 0; i < RemovedHooks.SwitchOffAfter + 2; i++) { skill.RunRecharge(1f); ranEachTime &= skill.LastDt == 1f; }
+            Check($"removed: a replacement that throws {RemovedHooks.SwitchOffAfter} times is switched off (first error and the switch-off logged once each)",
+                ranEachTime && RemovedHooks.Errors == RemovedHooks.SwitchOffAfter && RemovedHooks.Active(RemovedHooks.WranglerKey) == null
+                && CountLogged("the replacement for Wrangler.GenericSkill_RunRecharge threw and was skipped") == 1
+                && CountLogged($"the replacement for Wrangler.GenericSkill_RunRecharge threw {RemovedHooks.SwitchOffAfter} times, so it is switched off until the game restarts") == 1);
+            RemovedHooks.ComponentOf = componentOf;
+            set[RemovedHooks.WranglerKey](w, true);
+            Check("removed: once switched off, the item installing again doesn't turn it back on", RemovedHooks.Active(RemovedHooks.WranglerKey) == null);
 
             RemovedReal();
         }

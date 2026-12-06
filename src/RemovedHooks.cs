@@ -14,8 +14,9 @@ namespace TinkersSatchelUnofficialPatch
     /// which the one-parameter version now calls.</item>
     /// <item>Wrangler: GenericSkill.RunRecharge gained a second parameter. The recharge change runs before RunRecharge(float, bool),
     /// which the one-parameter version and RechargeFraction now call.</item>
-    /// <item>Pack Box and Go Faster: the HUD icons moved their per-frame work from Update to LateUpdate. Pack Box's closed-box
-    /// icon is also put back to the open box after unpacking, because the game now sets the icon only when it changes.</item>
+    /// <item>Pack Box and Go Faster: the HUD icons moved their per-frame work from Update to LateUpdate. Pack Box writes the
+    /// closed-box texture after the game's own icon update each frame, as its Update hook did; the game writes the open box
+    /// back itself, and putting it back here is only a fallback for a HUD that doesn't.</item>
     /// <item>Mug and Timelost Rum: Rex's flower (AimFlower) no longer has its own FireProjectile; the base one in
     /// AimThrowableBase fires it, so their flower handling runs there when the state is AimFlower.</item>
     /// <item>Unstable Bomb: MapZone.TryZoneStart now returns bool, so its hook doesn't fit. A bomb in an out-of-bounds zone
@@ -34,7 +35,7 @@ namespace TinkersSatchelUnofficialPatch
 
         static Harmony harmony;
         static Assembly mod;
-        static readonly HashSet<string> ready = new HashSet<string>(), failed = new HashSet<string>(), reportedErrors = new HashSet<string>();
+        static readonly HashSet<string> ready = new HashSet<string>(), failed = new HashSet<string>();
         static bool flowerPatched;
 
         /// <summary>Finds RoR2's assembly; the harness swaps in its own stand-ins.</summary>
@@ -122,11 +123,24 @@ namespace TinkersSatchelUnofficialPatch
             Assign(key, item);
         }
 
+        /// <summary>After this many errors a replacement is switched off for the session, so a per-frame one that keeps
+        /// failing can't build an exception every frame.</summary>
+        public const int SwitchOffAfter = 10;
+        static readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
+
         static void Fail(string key, Exception e)
         {
             Errors++;
-            if (reportedErrors.Add(key))
+            errorCounts.TryGetValue(key, out var n);
+            errorCounts[key] = ++n;
+            if (n == 1)
                 Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} threw and was skipped for this call (logged once): {Preloader.Innermost(e)}");
+            if (n == SwitchOffAfter)
+            {
+                failed.Add(key);
+                Assign(key, null);
+                Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} threw {n} times, so it is switched off until the game restarts");
+            }
         }
 
         // ---------- lookups ----------
@@ -358,7 +372,8 @@ namespace TinkersSatchelUnofficialPatch
                 }
                 else if (current == closed)
                 {
-                    // The game only sets this icon when the equipment changes, so put the open box back ourselves.
+                    // Fallback only: game 1.5.1's HUD writes the open box again every frame before this runs (AsyncRawImage), so
+                    // this fires only on a HUD that doesn't, which would otherwise keep showing the closed box.
                     var open = (pbPickupSprite.Get(def) as Sprite)?.texture;
                     if (open) pbTexture.Set(image, open);
                 }
@@ -428,15 +443,19 @@ namespace TinkersSatchelUnofficialPatch
             var m = mug;
             var r = rum;
             if ((m == null && r == null) || __instance == null || !flowerState.IsInstanceOfType(__instance)) return;
-            try
+            // Like their AimFlower handlers: projectiles fired during the shot don't count as extra ones. Each item goes into
+            // the shot right after its counter goes up, so the finalizer lowers exactly what was raised.
+            var shot = __state = new FlowerShot();
+            if (m != null)
             {
-                // Like their AimFlower handlers: projectiles fired during the shot don't count as extra ones.
-                var shot = new FlowerShot();
-                if (m != null) { mugIgnore.Set(m, (int)mugIgnore.Get(m) + 1); shot.Mug = m; }
-                if (r != null) { rumIgnore.Set(r, (int)rumIgnore.Get(r) + 1); shot.Rum = r; }
-                __state = shot;
+                try { mugIgnore.Set(m, (int)mugIgnore.Get(m) + 1); shot.Mug = m; }
+                catch (Exception e) { Fail(MugKey, e); }
             }
-            catch (Exception e) { Fail(MugKey, e); }
+            if (r != null)
+            {
+                try { rumIgnore.Set(r, (int)rumIgnore.Get(r) + 1); shot.Rum = r; }
+                catch (Exception e) { Fail(RumKey, e); }
+            }
         }
 
         static void FlowerPostfix(object __instance, FlowerShot __state)
@@ -453,12 +472,16 @@ namespace TinkersSatchelUnofficialPatch
         static void FlowerFinalizer(FlowerShot __state)
         {
             if (__state == null) return;
-            try
+            if (__state.Mug != null)
             {
-                if (__state.Mug != null) mugIgnore.Set(__state.Mug, (int)mugIgnore.Get(__state.Mug) - 1);
-                if (__state.Rum != null) rumIgnore.Set(__state.Rum, (int)rumIgnore.Get(__state.Rum) - 1);
+                try { mugIgnore.Set(__state.Mug, (int)mugIgnore.Get(__state.Mug) - 1); }
+                catch (Exception e) { Fail(MugKey, e); }
             }
-            catch (Exception e) { Fail(RumKey, e); }
+            if (__state.Rum != null)
+            {
+                try { rumIgnore.Set(__state.Rum, (int)rumIgnore.Get(__state.Rum) - 1); }
+                catch (Exception e) { Fail(RumKey, e); }
+            }
         }
 
         // ---------- Unstable Bomb ----------

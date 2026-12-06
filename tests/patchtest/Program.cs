@@ -626,6 +626,10 @@ namespace PatchTest
             Check("stepaside: CompatShield has no handler lookup, so this patch keeps it", p.HandlerLookup);
             Check("stepaside: the removed-hook replacements turn off, with one line, when isolation is left to CompatShield",
                 !p.RemovedHookReplacements && p.StepAside.Count == 8 && p.StepAside.Any(l => l.StartsWith("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup")));
+            var noGuard = Plan.For(new Settings { SkipOutdatedHooks = false }, CompatShieldState.From(null, false));
+            Check("stepaside: without this patch's SkipOutdatedHooks the replacements still run, with one line saying Unstable Bomb's can't",
+                noGuard.RemovedHookReplacements && noGuard.StepAside.Count == 1
+                && noGuard.StepAside[0].StartsWith("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks"));
             var noLookup = Plan.For(new Settings { HandlerLookup = false }, CompatShieldState.From(null, false));
             Check("stepaside: the removed-hook replacements also turn off without the handler lookup", !noLookup.RemovedHookReplacements && noLookup.ItemSetupIsolation && noLookup.StepAside.Count == 1);
 

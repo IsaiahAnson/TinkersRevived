@@ -49,6 +49,8 @@ namespace TinkersSatchelUnofficialPatch
             public bool StaticHandler;
             public string Removed;
             public bool Add;
+            /// <summary>Set when the handler doesn't fit its hook's delegate on this game version: the hook is skipped.</summary>
+            public string Mismatch;
 
             public void Run(object item)
             {
@@ -62,10 +64,56 @@ namespace TinkersSatchelUnofficialPatch
                     replacements[Removed](item, Add);
                     return;
                 }
-                var del = StaticHandler ? Delegate.CreateDelegate(DelegateType, Handler) : Delegate.CreateDelegate(DelegateType, item, Handler);
+                if (Mismatch != null)
+                {
+                    SkipMismatch(Mismatch);
+                    return;
+                }
+                // The plan already checked the signature; a bind that still fails is skipped the same way, never thrown.
+                var del = StaticHandler ? Delegate.CreateDelegate(DelegateType, Handler, false) : Delegate.CreateDelegate(DelegateType, item, Handler, false);
+                if (del == null)
+                {
+                    SkipMismatch(Handler.DeclaringType?.Name + "." + Handler.Name);
+                    return;
+                }
                 Unwrapped(() => Subscribe.Invoke(null, new object[] { del }));
             }
         }
+
+        static readonly HashSet<string> mismatchReported = new HashSet<string>();
+        public static int MismatchSkips;
+
+        // MonoMod refuses a hook whose handler doesn't fit ("... of hook for X doesn't match") and the hook guard skips it;
+        // the rebuilt setup does the same, so the item's other hooks still go in.
+        static void SkipMismatch(string name)
+        {
+            MismatchSkips++;
+            if (mismatchReported.Add(name))
+                Preloader.Log.LogWarning($"Removed hooks: skipped {name}, whose hook doesn't match this game version (the rest of the item's setup still runs)");
+        }
+
+        /// <summary>Whether <paramref name="handler"/> can be bound to <paramref name="delegateType"/>: same parameter count,
+        /// each parameter the same type or (for reference types) one the handler's accepts, and a compatible return type.</summary>
+        internal static bool HandlerMatches(MethodInfo handler, Type delegateType)
+        {
+            var invoke = delegateType?.GetMethod("Invoke");
+            if (handler == null || invoke == null) return false;
+            var hp = handler.GetParameters();
+            var dp = invoke.GetParameters();
+            if (hp.Length != dp.Length) return false;
+            for (int i = 0; i < hp.Length; i++)
+            {
+                var want = dp[i].ParameterType;
+                var have = hp[i].ParameterType;
+                if (have != want && (want.IsValueType || have.IsValueType || !have.IsAssignableFrom(want))) return false;
+            }
+            var ret = invoke.ReturnType;
+            return handler.ReturnType == ret || (!ret.IsValueType && !handler.ReturnType.IsValueType && ret.IsAssignableFrom(handler.ReturnType));
+        }
+
+        /// <summary>Which assemblies hold hook types: only a missing subscription in one of these counts as a removed hook.
+        /// Anything else (a soft dependency that isn't installed) leaves the item's own setup alone. The harness widens it.</summary>
+        public static Func<string, bool> IsHookScope = s => s != null && s.StartsWith("MMHOOK", StringComparison.Ordinal);
 
         public static void Apply(Harmony h, Assembly modAsm, IDictionary<string, Action<object, bool>> replacementSet)
         {
@@ -178,9 +226,10 @@ namespace TinkersSatchelUnofficialPatch
         }
 
         /// <summary>Hook subscriptions in <paramref name="m"/> whose event or delegate no longer exists.</summary>
-        static int CountRemoved(MethodDefinition m) =>
+        internal static int CountRemoved(MethodDefinition m) =>
             m.Body.Instructions.Count(i => i.OpCode.Code == Code.Call && i.Operand is MethodReference mr && !mr.HasThis
-                && (mr.Name.StartsWith("add_") || mr.Name.StartsWith("remove_")) && Subscription(mr) == null);
+                && (mr.Name.StartsWith("add_") || mr.Name.StartsWith("remove_")) && IsHookScope(HandlerLookup.ScopeName(mr.DeclaringType?.Scope))
+                && Subscription(mr) == null);
 
         /// <summary>The static add_/remove_ method <paramref name="mr"/> names, matched by name and delegate type, or null when
         /// either no longer exists (a hook type renamed for an overload counts as removed too).</summary>
@@ -296,6 +345,8 @@ namespace TinkersSatchelUnofficialPatch
                 why = "handler " + handlerRef.Name + " not found";
                 return null;
             }
+            if (!HandlerMatches(handler, delegateType))
+                return new Op { Mismatch = owner.Name + "." + handler.Name };
             return new Op { Subscribe = subscribe, DelegateType = delegateType, Handler = handler, StaticHandler = staticHandler };
         }
 

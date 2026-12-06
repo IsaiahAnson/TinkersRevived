@@ -4,7 +4,7 @@ One section per run, newest first. In-game runs are numbered rounds, matching th
 
 ## 2026-12-06: offline checks for 0.2.0 (no game)
 
-`tools\run_tests.ps1`: **296 pass, 0 fail, 0 skip**. 0.2.0 adds the handler lookup and the removed-hook replacements; the modes from 0.1.0 are unchanged apart from the settings, step-aside and load-path checks that now cover the two new settings.
+`tools\run_tests.ps1`: **305 pass, 0 fail, 0 skip**. 0.2.0 adds the handler lookup and the removed-hook replacements; the modes from 0.1.0 are unchanged apart from the settings, step-aside and load-path checks that now cover the two new settings. A read-only review of the first build found no wrong replacement; its fixes (a hook whose handler doesn't fit is skipped, a replacement that keeps throwing switches off, the Mug and Rum counters are kept apart, only MMHOOK subscriptions count as removed) added 9 checks.
 
 | Mode | Pass | What it covers |
 |---|---|---|
@@ -13,13 +13,13 @@ One section per run, newest first. In-game runs are numbered rounds, matching th
 | autoconfig | 27 | As 0.1.0. |
 | language | 14 | As 0.1.0. |
 | guards | 23 | As 0.1.0. |
-| stepaside | 19 | Adds: `HandlerLookup` always runs here; `RemovedHookReplacements` turns itself off, with one line, when `ItemSetupIsolation` or `HandlerLookup` is off or left to CompatShield. |
+| stepaside | 20 | Adds: `HandlerLookup` always runs here; `RemovedHookReplacements` turns itself off, with one line, when `ItemSetupIsolation` or `HandlerLookup` is off or left to CompatShield; without this patch's `SkipOutdatedHooks` one line says Unstable Bomb keeps its old zone behaviour. |
 | settings | 8 | Now nine settings in four sections. |
 | loadpath | 5 | The walk also covers the handler lookup and the rebuild planning; neither touches Unity while DLLs load. |
 | census | 3 | As 0.1.0. |
 | lookup | 10 | A real MonoMod hook is built through the patched lookup on a class with a method that can't load and a broken overload of the same name. The broken one is skipped and logged once; other assemblies take MonoMod's own path. |
-| rebuild | 63 | On stand-ins: a rebuilt install keeps its base call and live hooks, drops the removed hook and switches its replacement on; uninstall reverses it; static handlers work; an item with other code next to the removed hook, or one with no replacement, is left alone. Both callers run the rebuild (the startup loop and the Enabled setting). Against the real TinkersSatchel 6.0.1: exactly the six items' Install and Uninstall (12 methods) are rebuildable, every removed hook has a replacement, and Unstable Bomb subscribes the changed zone hook. |
-| removed | 80 | On stand-ins: Golden Gear counts gold once across both `GiveMoney` overloads, Wrangler scales the recharge as the original does, Mug and Timelost Rum fire on the flower only (counters restored if the fire throws), Unstable Bomb skips out-of-bounds zones through the hook guard's events, and each replacement does nothing while its item is off. Against the real DLLs (Cecil): every game, UI and TinkersSatchel member the replacements read exists with the expected shape. Pack Box and Go Faster's HUD code needs Unity, so only their members are checked. |
+| rebuild | 69 | On stand-ins: a rebuilt install keeps its base call and live hooks, drops the removed hook and switches its replacement on; uninstall reverses it; static handlers work; an item with other code next to the removed hook, or one with no replacement, is left alone. Both callers run the rebuild (the startup loop and the Enabled setting). Against the real TinkersSatchel 6.0.1: exactly the six items' Install and Uninstall (12 methods) are rebuildable, every removed hook has a replacement, and Unstable Bomb subscribes the changed zone hook. Only a missing subscription in an MMHOOK assembly counts as removed. A handler that doesn't fit its hook's delegate is skipped, not bound; against the real DLL, all 117 live On. and IL. hooks in the rebuilt steps fit. |
+| removed | 82 | On stand-ins: Golden Gear counts gold once across both `GiveMoney` overloads, Wrangler scales the recharge as the original does, Mug and Timelost Rum fire on the flower only (counters restored if the fire throws), Unstable Bomb skips out-of-bounds zones through the hook guard's events, and each replacement does nothing while its item is off. A replacement that throws 10 times is switched off until the game restarts, with the game's own code still running. Against the real DLLs (Cecil): every game, UI and TinkersSatchel member the replacements read exists with the expected shape. Pack Box and Go Faster's HUD code needs Unity, so only their members are checked. |
 
 ## Round 1: 2026-12-06, 0.1.0 in game
 
