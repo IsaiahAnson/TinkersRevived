@@ -18,7 +18,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings" };
+        public static readonly string[] Modes = { "meta", "settings", "art" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -55,6 +55,7 @@ namespace ReviveTest
                 {
                     case "meta": Meta(); break;
                     case "settings": SettingsFile(); break;
+                    case "art": ArtPaths(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -216,6 +217,37 @@ namespace ReviveTest
             {
                 try { Directory.Delete(dir, true); } catch { }
             }
+        }
+
+        // ---------- art: where the plugin finds TinkersSatchel's bundle, and the paths it asks for ----------
+        // tools\check_assets.py (mode "assets" in run_tests.ps1) checks the same list against the real bundle and catalog.
+
+        static void ArtPaths()
+        {
+            var tks = TinkersDll();
+            if (tks == null) Skip("TinkersSatchel not installed in " + Plugins);
+            else
+            {
+                var plugin = FindType(tks, "ThinkInvisible.TinkersSatchel.TinkersSatchelPlugin");
+                var field = plugin?.Fields.FirstOrDefault(f => f.Name == "resources");
+                Check("TinkersSatchelPlugin has a static field resources of type UnityEngine.AssetBundle",
+                    field != null && field.IsStatic && field.FieldType.FullName == "UnityEngine.AssetBundle");
+            }
+
+            Check("AssetPaths.All has 11 entries", AssetPaths.All.Length == 11);
+            Check("every AssetPaths.All entry starts with Assets/TinkersSatchel/", AssetPaths.All.All(p => p.StartsWith("Assets/TinkersSatchel/")));
+            Check("AssetPaths.All holds ArtifactOn and ArtifactOff",
+                AssetPaths.All.Contains(AssetPaths.ArtifactOn) && AssetPaths.All.Contains(AssetPaths.ArtifactOff));
+
+            var list = Path.Combine(root, @"tools\asset-paths.txt");
+            if (!File.Exists(list)) { Check("tools\\asset-paths.txt exists", false); return; }
+            var lines = File.ReadAllLines(list).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToList();
+            var bundlePaths = lines.Where(l => !l.StartsWith("key ")).ToList();
+            var keys = lines.Where(l => l.StartsWith("key ")).Select(l => l.Substring(4).Trim()).ToList();
+            Check("AssetPaths.All matches the bundle lines of tools\\asset-paths.txt",
+                bundlePaths.Count == AssetPaths.All.Length && new HashSet<string>(AssetPaths.All).SetEquals(bundlePaths));
+            Check("the three Addressables keys match the key lines of tools\\asset-paths.txt",
+                keys.Count == 3 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon }.SetEquals(keys));
         }
     }
 }

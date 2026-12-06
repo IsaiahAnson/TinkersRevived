@@ -25,21 +25,44 @@ $modeList = @(& $exe modes)
 if ($LASTEXITCODE -ne 0 -or $modeList.Count -eq 0) { throw 'revivetest.exe could not list its modes' }
 $modes = $modeList[0].Split(' ', [System.StringSplitOptions]::RemoveEmptyEntries)
 
-$pass = 0; $fail = 0; $skip = 0; $broken = @()
-foreach ($mode in $modes) {
-    $lines = @(& $exe $mode 2>&1 | ForEach-Object { "$_" })
-    $code = $LASTEXITCODE
+$script:pass = 0; $script:fail = 0; $script:skip = 0; $script:broken = @()
+function Add-ModeResult([string]$mode, [string[]]$lines, [int]$code) {
     $p = @($lines | Where-Object { $_ -like 'PASS *' }).Count
     $f = @($lines | Where-Object { $_ -like 'FAIL *' }).Count
     $s = @($lines | Where-Object { $_ -like 'SKIP *' }).Count
     $finished = @($lines | Where-Object { $_ -like "RESULT ${mode}:*" }).Count -gt 0
-    $pass += $p; $fail += $f; $skip += $s
-    if (-not $finished -or ($code -ne 0 -and $f -eq 0)) { $broken += $mode; $fail++ }
+    $script:pass += $p; $script:fail += $f; $script:skip += $s
+    if (-not $finished -or ($code -ne 0 -and $f -eq 0)) { $script:broken += $mode; $script:fail++ }
     Write-Host ('{0,-11} {1,3} pass  {2,2} fail  {3,2} skip{4}' -f $mode, $p, $f, $s, $(if (-not $finished) { '  (crashed before its RESULT line)' } else { '' }))
     foreach ($line in $lines) {
         if ($Detailed -or $line -like 'FAIL *' -or $line -like 'SKIP *' -or -not $finished) { Write-Host "    $line" }
     }
 }
+
+foreach ($mode in $modes) {
+    $lines = @(& $exe $mode 2>&1 | ForEach-Object { "$_" })
+    Add-ModeResult $mode $lines $LASTEXITCODE
+}
+
+# assets: the bundle paths and Addressables keys in tools\asset-paths.txt, checked in the installed TinkersSatchel.dll
+# and the game's catalog by tools\check_assets.py. Needs Python with UnityPy; -P -E rather than -I keeps the user site.
+$profileDir = if ($env:REVIVETEST_PROFILE) { $env:REVIVETEST_PROFILE } else { Join-Path $env:APPDATA 'Thunderstore Mod Manager\DataFolder\RiskOfRain2\profiles\Default\BepInEx' }
+$managedDir = if ($env:REVIVETEST_MANAGED) { $env:REVIVETEST_MANAGED } else { 'C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2\Risk of Rain 2_Data\Managed' }
+$tinkersDir = Join-Path $profileDir 'plugins\ThinkInvis-TinkersSatchel'
+$tinkersDll = @(if (Test-Path $tinkersDir) { Get-ChildItem $tinkersDir -Recurse -Filter 'TinkersSatchel.dll' | ForEach-Object { $_.FullName } })
+$tinkersArg = if ($tinkersDll.Count -gt 0) { $tinkersDll[0] } else { Join-Path $tinkersDir 'TinkersSatchel.dll' }
+$catalog = Join-Path (Split-Path -Parent $managedDir) 'StreamingAssets\aa\catalog.json'
+$python = Get-Command python -ErrorAction SilentlyContinue
+if (-not $python) {
+    Add-ModeResult 'assets' @('SKIP  Python not found on PATH', 'RESULT assets: 0 failed, 1 skipped') 0
+} else {
+    $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $lines = @(& $python.Source -P -E (Join-Path $PSScriptRoot 'check_assets.py') $tinkersArg $catalog (Join-Path $PSScriptRoot 'asset-paths.txt') 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $saved
+    Add-ModeResult 'assets' $lines $code
+}
+$pass = $script:pass; $fail = $script:fail; $skip = $script:skip; $broken = $script:broken
 
 Write-Host ''
 Write-Host ("TOTAL: {0} pass, {1} fail, {2} skip" -f $pass, $fail, $skip)

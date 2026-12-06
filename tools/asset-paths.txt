@@ -1,0 +1,17 @@
+# Paths and keys Tinkers Revived loads. Checked by tools/check_assets.py and the harness's art mode.
+# Bundle paths: inside TinkersSatchel.dll's embedded asset bundle.
+Assets/TinkersSatchel/Prefabs/Items/Mimic.prefab
+Assets/TinkersSatchel/Textures/ItemIcons/mimicIcon.png
+Assets/TinkersSatchel/Prefabs/Items/GupRay.prefab
+Assets/TinkersSatchel/Textures/ItemIcons/gupRayIcon.png
+Assets/TinkersSatchel/Prefabs/Items/ExtraEquipment.prefab
+Assets/TinkersSatchel/Textures/ItemIcons/extraEquipmentIcon.png
+Assets/TinkersSatchel/Textures/ArtifactIcons/DisposableEquip_on.png
+Assets/TinkersSatchel/Textures/ArtifactIcons/DisposableEquip_off.png
+Assets/TinkersSatchel/Prefabs/Characters/ItemDrone/ItemDroneBody.prefab
+Assets/TinkersSatchel/Prefabs/Characters/ItemDrone/ItemDroneBroken.prefab
+Assets/TinkersSatchel/Textures/BodyIcons/ItemDroneIcon.png
+# Addressables keys in the game's catalog.
+key RoR2/Base/EquipmentBarrel/iscEquipmentBarrel.asset
+key RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset
+key RoR2/Base/Common/MiscIcons/texMysteryIcon.png

@@ -27,6 +27,7 @@ namespace TinkersRevived
             Log = Logger;
             Cfg = Settings.Bind(new ConfigFile(Path.Combine(Paths.ConfigPath, "Mentalize.TinkersRevived.cfg"), true));
             Log.LogInfo($"{Name} {Version} loaded");
+            Art.Init();
         }
     }
 }
