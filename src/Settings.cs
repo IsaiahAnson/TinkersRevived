@@ -15,7 +15,8 @@ namespace TinkersSatchelUnofficialPatch
         public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
-            TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true;
+            TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
+            WranglerRechargeBoost = true;
 
         public static Settings Defaults() => new Settings();
 
@@ -48,6 +49,10 @@ namespace TinkersSatchelUnofficialPatch
                 "Give the items that use a hook game 1.5.x removed or changed a replacement on the method the game uses now: Golden Gear, Wrangler, " +
                 "Pack Box, Go Faster, Mug and Timelost Rum (their install is rebuilt without the removed hook) and Unstable Bomb. The items still " +
                 "have to be turned on in TinkersSatchel's own config. Needs ItemSetupIsolation and HandlerLookup. Every PC."),
+            (Removed, "WranglerRechargeBoost", true,
+                "How Wrangler's replacement changes the skill recharge of the turrets and drones it reaches. On: recharge runs 1.4 times as fast " +
+                "at one stack (+0.4 per extra stack), the same bonus the item gives their attack speed. Off: TinkersSatchel 6.0.1's own numbers, " +
+                "which multiply recharge by 0.4 at one stack and so slow it down. Only used with RemovedHookReplacements. Every PC."),
         };
 
         public static Settings Load(string path)
@@ -64,6 +69,7 @@ namespace TinkersSatchelUnofficialPatch
             s.HeadsetNoInventory = values["HeadsetNoInventory"];
             s.HandlerLookup = values["HandlerLookup"];
             s.RemovedHookReplacements = values["RemovedHookReplacements"];
+            s.WranglerRechargeBoost = values["WranglerRechargeBoost"];
             return s;
         }
 
@@ -72,6 +78,7 @@ namespace TinkersSatchelUnofficialPatch
             ("SkipOutdatedHooks", SkipOutdatedHooks), ("ItemSetupIsolation", ItemSetupIsolation), ("HandlerLookup", HandlerLookup),
             ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
             ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
+            ("WranglerRechargeBoost", WranglerRechargeBoost),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));

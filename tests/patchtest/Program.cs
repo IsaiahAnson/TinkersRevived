@@ -632,6 +632,9 @@ namespace PatchTest
                 && noGuard.StepAside[0].StartsWith("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks"));
             var noLookup = Plan.For(new Settings { HandlerLookup = false }, CompatShieldState.From(null, false));
             Check("stepaside: the removed-hook replacements also turn off without the handler lookup", !noLookup.RemovedHookReplacements && noLookup.ItemSetupIsolation && noLookup.StepAside.Count == 1);
+            var ownWrangler = Plan.For(new Settings { WranglerRechargeBoost = false }, csOn);
+            Check("stepaside: WranglerRechargeBoost is on by default and carried to the plan as set, with or without CompatShield",
+                none.WranglerRechargeBoost && !ownWrangler.WranglerRechargeBoost && p.WranglerRechargeBoost);
 
             var csOff = CompatShieldState.From(FakeCompatShield(true, true, true, false, false, false), false);
             var q = Plan.For(all, csOff);

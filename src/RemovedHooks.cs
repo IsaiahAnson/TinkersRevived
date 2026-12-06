@@ -218,7 +218,8 @@ namespace TinkersSatchelUnofficialPatch
                     wBase = new Member(w, "baseExtraSpeed");
                     wStack = new Member(w, "stackExtraSpeed");
                     Patch(target, prefix: nameof(RunRechargePrefix));
-                    return "Wrangler changes skill recharge in GenericSkill.RunRecharge(float, bool), which replaced the hooked RunRecharge(float)";
+                    return "Wrangler changes skill recharge in GenericSkill.RunRecharge(float, bool), which replaced the hooked RunRecharge(float) " +
+                        (WranglerBoost ? "(x1.4 at one stack, WranglerRechargeBoost)" : "(TinkersSatchel's own x0.4 at one stack)");
                 }
                 case PackBoxKey:
                 {
@@ -323,6 +324,8 @@ namespace TinkersSatchelUnofficialPatch
         // ---------- Wrangler ----------
 
         static Member wSkillBody, wCount, wBase, wStack;
+        /// <summary>WranglerRechargeBoost. True: recharge x(1 + bonus), like the attack speed bonus. False: TinkersSatchel's own x(bonus).</summary>
+        public static bool WranglerBoost = true;
         static Type wReceiver;
 
         static void RunRechargePrefix(object __instance, ref float __0)
@@ -336,7 +339,9 @@ namespace TinkersSatchelUnofficialPatch
                 var c = GetComponent(body, wReceiver);
                 if (!Alive(c)) return;
                 var n = (int)wCount.Get(c);
-                if (n > 0) __0 *= (float)wBase.Get(item) + (float)wStack.Get(item) * (n - 1);
+                if (n <= 0) return;
+                var bonus = (float)wBase.Get(item) + (float)wStack.Get(item) * (n - 1);
+                __0 *= WranglerBoost ? 1f + bonus : bonus;
             }
             catch (Exception e) { Fail(WranglerKey, e); }
         }

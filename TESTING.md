@@ -2,6 +2,10 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## 2026-12-06: offline checks for 0.2.1 (no game)
+
+`tools\run_tests.ps1`: **307 pass, 0 fail, 0 skip**. 0.2.1 adds `WranglerRechargeBoost`: the `removed` mode now expects x1.4 at one stack and x2.2 at three, plus one check that the setting off gives TinkersSatchel's own x0.4 and x1.2; `stepaside` checks the setting reaches the plan. Everything else is as 0.2.0.
+
 ## 2026-12-06: offline checks for 0.2.0 (no game)
 
 `tools\run_tests.ps1`: **305 pass, 0 fail, 0 skip**. 0.2.0 adds the handler lookup and the removed-hook replacements; the modes from 0.1.0 are unchanged apart from the settings, step-aside and load-path checks that now cover the two new settings. A read-only review of the first build found no wrong replacement; its fixes (a hook whose handler doesn't fit is skipped, a replacement that keeps throwing switches off, the Mug and Rum counters are kept apart, only MMHOOK subscriptions count as removed) added 9 checks.

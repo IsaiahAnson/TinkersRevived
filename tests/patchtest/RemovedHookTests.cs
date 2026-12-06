@@ -363,7 +363,7 @@ namespace PatchTest
             set[RemovedHooks.GoldenGearKey](gg, true);
             Check("removed: switching back on doesn't patch or log twice", PatchCount(giveMoney, i => i.Postfixes.Count) == 1 && CountLogged("Golden Gear counts gold") == 1);
 
-            // Wrangler (ported as TinkersSatchel has it: dt times base + stack x (n - 1))
+            // Wrangler. WranglerRechargeBoost on (default): dt times 1 + base + stack x (n - 1). Off: TinkersSatchel's own base + stack x (n - 1).
             var w = new Wrangler();
             var skillBody = new CharacterBody();
             var skill = new GenericSkill { characterBody = skillBody };
@@ -373,10 +373,18 @@ namespace PatchTest
             var receiver = new WranglerReceiverComponent { cachedWranglerCount = 1 };
             skillBody.Components[typeof(WranglerReceiverComponent)] = receiver;
             skill.RunRecharge(1f);
-            Check("removed: Wrangler at one stack multiplies recharge time by 0.4, like TinkersSatchel's handler", Math.Abs(skill.LastDt - 0.4f) < 1e-5);
+            Check("removed: Wrangler at one stack speeds recharge 1.4 times by default, like its attack speed bonus", Math.Abs(skill.LastDt - 1.4f) < 1e-5);
             receiver.cachedWranglerCount = 3;
             skill.RunRecharge(1f, false);
-            Check("removed: each extra stack adds 0.4 (three stacks: x1.2), through either overload", Math.Abs(skill.LastDt - 1.2f) < 1e-5);
+            Check("removed: each extra stack adds 0.4 (three stacks: x2.2), through either overload", Math.Abs(skill.LastDt - 2.2f) < 1e-5);
+            RemovedHooks.WranglerBoost = false;
+            receiver.cachedWranglerCount = 1;
+            skill.RunRecharge(1f);
+            var ownOne = skill.LastDt;
+            receiver.cachedWranglerCount = 3;
+            skill.RunRecharge(1f);
+            Check("removed: WranglerRechargeBoost off keeps TinkersSatchel's own math (x0.4 at one stack, x1.2 at three)", Math.Abs(ownOne - 0.4f) < 1e-5 && Math.Abs(skill.LastDt - 1.2f) < 1e-5);
+            RemovedHooks.WranglerBoost = true;
             receiver.cachedWranglerCount = 0;
             skill.RunRecharge(1f);
             Check("removed: a receiver with no Wrangler count changes nothing", skill.LastDt == 1f);
