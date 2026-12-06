@@ -36,6 +36,8 @@ namespace RoR2
         public Inventory inventory { get; set; }
         public int Recalcs;
         public void RecalculateStats() { Recalcs++; }
+        /// <summary>Components on this body's GameObject, for RemovedHooks' ComponentOf and AddComponentTo seams.</summary>
+        public readonly Dictionary<Type, object> Components = new Dictionary<Type, object>();
     }
 
     public class CharacterMaster
@@ -46,6 +48,25 @@ namespace RoR2
         public bool hasBody => Body != null;
         public CharacterBody GetBody() => Body;
         public float luck { get; set; }
+        public uint money;
+
+        // Game 1.5.x: the old one-parameter GiveMoney forwards to the new two-parameter one.
+        public void GiveMoney(uint amount) => GiveMoney(amount, false);
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void GiveMoney(uint amount, bool fromPlayer) { money += amount; }
+    }
+
+    public struct ProcChainMask { public uint mask; }
+
+    public class GenericSkill
+    {
+        public CharacterBody characterBody { get; set; }
+        public float LastDt = -1f;
+
+        // Game 1.5.x: the old one-parameter RunRecharge forwards to the new two-parameter one.
+        public void RunRecharge(float dt) => RunRecharge(dt, false);
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void RunRecharge(float dt, bool ignoreRechargeRate) { LastDt = dt; }
     }
 
     public class DamageReport { public CharacterMaster attackerMaster; }
@@ -67,8 +88,12 @@ namespace RoR2
 
     public class MapZone
     {
+        public enum ZoneType { OutOfBounds, KickOutPlayers }
+        public ZoneType zoneType;
+        public int Starts;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public bool TryZoneStart(object other) => true;   // returned void before game 1.5
+        public bool TryZoneStart(object other) { Starts++; return true; }   // returned void before game 1.5
     }
 
     public static class ItemCatalog
@@ -107,11 +132,18 @@ namespace ThinkInvisible.TinkersSatchel
         public bool enabled { get; set; } = true;
         public bool languageInstalled { get; set; }
 
-        public virtual void SetupConfig() => Calls.Add("Module.SetupConfig");
+        /// <summary>The "Enabled" setting's handler, a lambda on Module like TinkersSatchel's (compiled as Module.&lt;SetupConfig&gt;b__...).</summary>
+        public Action<bool> EnabledChanged;
+        public virtual void SetupConfig()
+        {
+            Calls.Add("Module.SetupConfig");
+            EnabledChanged = on => { if (on) Install(); else Uninstall(); };
+        }
         public virtual void SetupAttributes() => Calls.Add("Module.SetupAttributes");
         public virtual void SetupBehavior() => Calls.Add("Module.SetupBehavior");
         public virtual void SetupLate() => Calls.Add("Module.SetupLate");
         public virtual void Install() => Calls.Add("Module.Install");
+        public virtual void Uninstall() => Calls.Add("Module.Uninstall");
         public virtual void RefreshPermanentLanguage() => Calls.Add("Module.RefreshPermanentLanguage");
         public virtual void InstallLanguage() { Calls.Add("Module.InstallLanguage"); languageInstalled = true; }
         public virtual void UninstallLanguage() { Calls.Add("Module.UninstallLanguage"); languageInstalled = false; }

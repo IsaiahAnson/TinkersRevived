@@ -29,6 +29,16 @@ namespace TinkersSatchelUnofficialPatch
         static readonly HashSet<string> reported = new HashSet<string>();
         public static int SkippedAdds, IgnoredRemoves;
 
+        /// <summary>Raised after a TinkersSatchel hook is skipped (target, hook) and after removing a skipped hook is ignored,
+        /// so a replacement for that hook can switch on and off with its item (RemovedHooks: Unstable Bomb).</summary>
+        public static event Action<MethodBase, Delegate> HookSkipped, RemoveIgnored;
+
+        static void Raise(Action<MethodBase, Delegate> ev, MethodBase target, Delegate hook)
+        {
+            try { ev?.Invoke(target, hook); }
+            catch (Exception e) { Preloader.Log.LogError("Outdated hooks: a listener threw: " + e); }
+        }
+
         public static MethodInfo Target(string name) =>
             typeof(HookEndpointManager).GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .First(m => m.Name == name && !m.IsGenericMethodDefinition && m.GetParameters().Length == 2
@@ -81,7 +91,7 @@ namespace TinkersSatchelUnofficialPatch
             if (!skip) return true;
             depth++;
             try { HookEndpointManager.Add(__0, __1); }
-            catch (Exception e) when (IsOutdated(e)) { SkippedAdds++; Report("Skipped a hook that doesn't match this game version", __0, __1, Preloader.Innermost(e).Message); }
+            catch (Exception e) when (IsOutdated(e)) { SkippedAdds++; Report("Skipped a hook that doesn't match this game version", __0, __1, Preloader.Innermost(e).Message); Raise(HookSkipped, __0, __1); }
             finally { depth--; }
             return false;
         }
@@ -101,7 +111,7 @@ namespace TinkersSatchelUnofficialPatch
             if (depth > 0 || !Owned(__1)) return true;
             depth++;
             try { HookEndpointManager.Remove(__0, __1); }
-            catch (InvalidOperationException e) when (IsNeverAdded(e)) { IgnoredRemoves++; Report("Ignored removing a hook that was skipped", __0, __1, null); }
+            catch (InvalidOperationException e) when (IsNeverAdded(e)) { IgnoredRemoves++; Report("Ignored removing a hook that was skipped", __0, __1, null); Raise(RemoveIgnored, __0, __1); }
             finally { depth--; }
             return false;
         }

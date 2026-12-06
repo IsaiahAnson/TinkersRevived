@@ -1,5 +1,5 @@
 // Offline checks for TinkersSatchel Unofficial Patch. One mode per process (Harmony patches last for the whole process):
-//   patchtest.exe <mode>     modes: hooks isolation autoconfig language guards stepaside settings loadpath census
+//   patchtest.exe <mode>     modes: hooks isolation autoconfig language guards stepaside settings loadpath census lookup rebuild removed
 // Each mode drives the patch on stand-ins (StandIns.cs), then reads the real TinkersSatchel.dll, RoR2.dll and
 // MMHOOK_RoR2.dll with Cecil to check the shapes the patch relies on. A real DLL that is missing or disabled (.old) gives
 // SKIP lines. Only a game launch confirms the patch in the game; these checks can't run Unity or RoR2 code.
@@ -21,10 +21,10 @@ using Cil = Mono.Cecil.Cil;
 
 namespace PatchTest
 {
-    public static class Program
+    public static partial class Program
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census" };
+        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed" };
 
         static int failures, skips;
         static readonly List<string> logs = new List<string>();
@@ -68,6 +68,9 @@ namespace PatchTest
                     case "settings": SettingsFile(); break;
                     case "loadpath": LoadPath(); break;
                     case "census": Census(); break;
+                    case "lookup": Lookup(); break;
+                    case "rebuild": Rebuild(); break;
+                    case "removed": Removed(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -610,16 +613,21 @@ namespace PatchTest
             var none = Plan.For(defaults, CompatShieldState.From(null, false));
             Check("stepaside: without CompatShield every default change runs and Headset stays off",
                 none.SkipOutdatedHooks && none.ItemSetupIsolation && none.AutoConfigUpdate && none.ItemTextRefresh && none.TauntStaleTarget
-                && none.IcarusMissingMaster && !none.HeadsetNoInventory && none.StepAside.Count == 0);
+                && none.IcarusMissingMaster && !none.HeadsetNoInventory && none.HandlerLookup && none.RemovedHookReplacements && none.StepAside.Count == 0);
 
             var all = new Settings { HeadsetNoInventory = true };
             var csOn = CompatShieldState.From(FakeCompatShield(true, true, true, true, true, true), true);
             Check("stepaside: CompatShield 1.4.57's settings are read", csOn.Present && csOn.TinkersSatchelFixes && csOn.ErrorLoopGuards && csOn.HeadsetCostFix && csOn.HookShield);
             var p = Plan.For(all, csOn);
-            Check("stepaside: with all of CompatShield's matching settings on, every change is left to it",
+            Check("stepaside: with all of CompatShield's matching settings on, every change it has is left to it",
                 !p.SkipOutdatedHooks && !p.ItemSetupIsolation && !p.AutoConfigUpdate && !p.ItemTextRefresh && !p.TauntStaleTarget && !p.IcarusMissingMaster && !p.HeadsetNoInventory
-                && !p.HookGuard && p.StepAside.Count == 7);
+                && !p.HookGuard && p.StepAside.Count(l => l.StartsWith("CompatShield makes the same change with ")) == 7);
             Check("stepaside: each step-aside is one plain line", p.StepAside.Contains("CompatShield makes the same change with TinkersSatchelFixes on, so ItemSetupIsolation is left to it"));
+            Check("stepaside: CompatShield has no handler lookup, so this patch keeps it", p.HandlerLookup);
+            Check("stepaside: the removed-hook replacements turn off, with one line, when isolation is left to CompatShield",
+                !p.RemovedHookReplacements && p.StepAside.Count == 8 && p.StepAside.Any(l => l.StartsWith("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup")));
+            var noLookup = Plan.For(new Settings { HandlerLookup = false }, CompatShieldState.From(null, false));
+            Check("stepaside: the removed-hook replacements also turn off without the handler lookup", !noLookup.RemovedHookReplacements && noLookup.ItemSetupIsolation && noLookup.StepAside.Count == 1);
 
             var csOff = CompatShieldState.From(FakeCompatShield(true, true, true, false, false, false), false);
             var q = Plan.For(all, csOff);
@@ -647,15 +655,20 @@ namespace PatchTest
             var h = new Harmony("patchtest.stepaside");
             Preloader.Apply(h, typeof(Program).Assembly, p);
             Check("stepaside: Apply logs the mod and each step-aside line", Logged("TinkersSatchel found") && CountLogged("CompatShield makes the same change with ") >= 7);
-            Check("stepaside: Apply patches nothing when everything is left to CompatShield",
-                !Harmony.GetAllPatchedMethods().Any(m => Harmony.GetPatchInfo(m).Owners.Contains(h.Id)));
+            var ours = Harmony.GetAllPatchedMethods().Where(m => Harmony.GetPatchInfo(m).Owners.Contains(h.Id)).ToList();
+            Check("stepaside: Apply patches only MonoMod's handler lookup when everything else is left to CompatShield",
+                ours.Count == 1 && ours[0] == HandlerLookup.Target());
 
-            // Only names are read here, so a disabled copy (.old) is fine: it is the build that comes back if CompatShield is re-enabled.
+            // Only names are read here, so a disabled copy (.old) is fine. The newest build wins: an installed copy, a disabled
+            // one, or the CompatShield project's own build next to this repo (Default's disabled copy can be weeks older).
             var patchers = Path.Combine(profile, "patchers");
+            var sibling = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                @"..\..\..\..\..\..\ror2-compat-shield\bin\Release\netstandard2.1\CompatShield.dll"));
             var csDll = Environment.GetEnvironmentVariable("PATCHTEST_COMPATSHIELD")
                 ?? (Directory.Exists(patchers) ? new[] { "CompatShield.dll", "CompatShield.dll.old" }
-                    .Select(f => Directory.GetFiles(patchers, f, SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault())
-                    .FirstOrDefault(f => f != null) : null);
+                        .SelectMany(f => Directory.GetFiles(patchers, f, SearchOption.AllDirectories)) : Enumerable.Empty<string>())
+                    .Concat(File.Exists(sibling) ? new[] { sibling } : new string[0])
+                    .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
             if (csDll != null) Console.WriteLine("      CompatShield build read: " + Path.GetFileName(Path.GetDirectoryName(csDll)) + "/" + Path.GetFileName(csDll));
             Real("stepaside real: CompatShield's names", csDll, m =>
             {
@@ -681,7 +694,8 @@ namespace PatchTest
                 var s = Settings.Load(path);
                 Check("settings: a new file gets the defaults", s.Values().SequenceEqual(Settings.Defaults().Values()));
                 var text = File.ReadAllText(path);
-                Check("settings: the file has the three numbered sections", text.Contains("[1. Loading]") && text.Contains("[2. Item text and config]") && text.Contains("[3. Missing targets]"));
+                Check("settings: the file has the four numbered sections", text.Contains("[1. Loading]") && text.Contains("[2. Item text and config]") && text.Contains("[3. Missing targets]")
+                    && text.Contains("[4. Removed hooks]"));
                 Check("settings: every setting is written with its default", Settings.All.All(e => text.Contains(e.key + " = " + (e.value ? "true" : "false"))));
                 Check("settings: the summary lists the same settings as the file", Settings.All.Select(e => e.key).SequenceEqual(s.Values().Select(v => v.key)));
                 Check("settings: each description says who needs it", Settings.All.All(e => e.description.Contains("Every PC") || e.description.IndexOf("host", StringComparison.OrdinalIgnoreCase) >= 0));
@@ -748,7 +762,7 @@ namespace PatchTest
                 var reached = new HashSet<Cecil.MethodDefinition>();
                 var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached);
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
-                    "IcarusMissingMaster", "HeadsetNoInventory", "CompatShieldState" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
+                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
                 Check("loadpath: nothing reachable from loading touches a Unity member", hits.Count == 0);
                 Check("loadpath: the deferred taunt and config code isn't on the load path",

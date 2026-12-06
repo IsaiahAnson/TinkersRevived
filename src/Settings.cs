@@ -12,10 +12,10 @@ namespace TinkersSatchelUnofficialPatch
     public sealed class Settings
     {
         public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
-        public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets";
+        public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
-            TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false;
+            TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true;
 
         public static Settings Defaults() => new Settings();
 
@@ -28,6 +28,9 @@ namespace TinkersSatchelUnofficialPatch
                 "Removing a hook that was skipped is ignored the same way. Every PC."),
             (Loading, "ItemSetupIsolation", true,
                 "Run each item's setup steps on their own, so an item whose setup throws is logged and skipped and the items after it still load. Every PC."),
+            (Loading, "HandlerLookup", true,
+                "When MonoMod looks up one of TinkersSatchel's hook handlers, find it by name, so one method that can't load on game 1.5.x doesn't " +
+                "stop the other hooks in the same item. In our pack this brings back Timelost Rum's void link to Mug. Every PC."),
             (Text, "ItemTextRefresh", true,
                 "Set TinkersSatchel's item names and descriptions again after each language change, the step its skipped language hook used to do, " +
                 "so they show as text instead of TINKERSSATCHEL_..._RENDERED tokens. Every PC."),
@@ -41,6 +44,10 @@ namespace TinkersSatchelUnofficialPatch
                 "When a hit's attacker has no master, read its luck as zero in the Icarus ignite roll instead of throwing. Host only: damage events run there."),
             (Stale, "HeadsetNoInventory", false,
                 "Skip the Headset item's per-tick work on bodies with no inventory. Off by default: the saving hasn't been measured. Every PC."),
+            (Removed, "RemovedHookReplacements", true,
+                "Give the items that use a hook game 1.5.x removed or changed a replacement on the method the game uses now: Golden Gear, Wrangler, " +
+                "Pack Box, Go Faster, Mug and Timelost Rum (their install is rebuilt without the removed hook) and Unstable Bomb. The items still " +
+                "have to be turned on in TinkersSatchel's own config. Needs ItemSetupIsolation and HandlerLookup. Every PC."),
         };
 
         public static Settings Load(string path)
@@ -55,14 +62,16 @@ namespace TinkersSatchelUnofficialPatch
             s.TauntStaleTarget = values["TauntStaleTarget"];
             s.IcarusMissingMaster = values["IcarusMissingMaster"];
             s.HeadsetNoInventory = values["HeadsetNoInventory"];
+            s.HandlerLookup = values["HandlerLookup"];
+            s.RemovedHookReplacements = values["RemovedHookReplacements"];
             return s;
         }
 
         public IEnumerable<(string key, bool value)> Values() => new[]
         {
-            ("SkipOutdatedHooks", SkipOutdatedHooks), ("ItemSetupIsolation", ItemSetupIsolation), ("ItemTextRefresh", ItemTextRefresh),
-            ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget), ("IcarusMissingMaster", IcarusMissingMaster),
-            ("HeadsetNoInventory", HeadsetNoInventory),
+            ("SkipOutdatedHooks", SkipOutdatedHooks), ("ItemSetupIsolation", ItemSetupIsolation), ("HandlerLookup", HandlerLookup),
+            ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
+            ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));

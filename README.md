@@ -6,9 +6,9 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.1.0). Not published anywhere.
+**Status:** private test build (0.2.0). Not published anywhere.
 
-TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x.
+TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
 It was made for one large pack (about 190 mods) and our runs on game 1.5.1. It may not apply to another pack.
 
@@ -19,28 +19,48 @@ Everything happens in memory while the game loads; no file on disk changes. Each
 **A startup hook written for the game before 1.5.0**
 What we saw: in our runs on 2026-12-05, TinkersSatchel's startup stopped at its first hook (`Parameter #0 of hook for Void SetCurrentLanguage(System.String, Boolean) doesn't match`), so none of its items loaded. Two more of its hooks don't match game 1.5.1 either: Timelost Rum's item link and Unstable Bomb's zone hook.
 What this changes: when one of TinkersSatchel's hooks doesn't match the game, that one hook is skipped and logged, and TinkersSatchel's setup keeps going. Removing a hook that was skipped is ignored the same way. Hooks from every other mod pass through untouched.
-What a skipped hook means: Timelost Rum isn't linked to Mug as its void version, and Unstable Bomb's bombs meet out-of-bounds zones the way other projectiles do. The language hook's work is done by the next change.
-Made for: game 1.5.1 with TinkersSatchel 6.0.1. Tested: not tested in game yet.
+What a skipped hook means: the language hook's work is done by the item text change below, and Unstable Bomb's zone hook gets a replacement (see "Items that use hooks the game removed"). In 0.1.0, Timelost Rum's item link was skipped too; the handler lookup below brings it back.
+Made for: game 1.5.1 with TinkersSatchel 6.0.1. Tested in game, round 1 (2026-12-06): TinkersSatchel finished loading, with three hooks skipped and logged.
 Turn it off: `SkipOutdatedHooks = false`.
 
 **Item text set after a language change**
 TinkersSatchel sets its item names and descriptions from inside the language hook above, which can't attach to game 1.5.x. Without it, they show as `TINKERSSATCHEL_..._RENDERED` tokens.
 What this changes: the same work runs right after the game's own language change.
-Tested: not tested in game yet.
+Tested in game, round 1 (2026-12-06): Bramble Ring's pickup showed its name, not the token.
 Turn it off: `ItemTextRefresh = false`.
 
 **A per-frame config update that calls a removed method**
 TinkersSatchel's update, which applies config changes made during a run, calls a language method that game 1.5.x no longer has. Once the game has loaded, that update can't run at all and throws an error each frame.
 What this changes: the update is replaced with one that does the same work (stats, drop tables, language) through the game's current method.
-Tested: not tested in game yet.
+Tested: applied in game in round 1 (2026-12-06); a config change during a run hasn't been tried yet.
 Turn it off: `AutoConfigUpdate = false`.
 
 **One item's setup stopping the rest**
 TinkersSatchel sets up its items in loops, and the first item that throws stops the loop for every item after it.
 What this changes: each item's setup steps run on their own. A step that throws is logged and skipped, and the next items still load.
-In our pack: six items use hooks the game no longer has (Mug, Timelost Rum, Golden Gear, Wrangler, Pack Box and Go Faster). They're turned off in our config, so we don't know how they behave on 1.5.1. If one of them is on and its setup throws, this logs it and the other items still load.
-Tested: not tested in game yet.
-Turn it off: `ItemSetupIsolation = false`.
+In our pack: six items used hooks the game no longer has (Mug, Timelost Rum, Golden Gear, Wrangler, Pack Box and Go Faster). 0.2.0 rebuilds their setup (below). If an item's setup still throws, this logs it and the other items still load.
+Tested: applied in game in round 1 (2026-12-06), with those six items off.
+Turn it off: `ItemSetupIsolation = false`. This also turns off the removed-hook replacements below.
+
+**One method that can't load stopping the other hooks in its item**
+What we saw: in round 1, Timelost Rum's item link hook failed with `Could not resolve type ... orig_FireProjectile`, although that hook still fits game 1.5.1. To attach a hook, MonoMod walks every method of the handler's class. Timelost Rum's class also holds its flower handler, whose hook type game 1.5.x removed, and reading that one method throws. So every hook in the class whose handler came later in the walk failed too.
+What this changes: for TinkersSatchel's handlers, the lookup tries the methods with the handler's name first, skips one that can't load and logs it once. If nothing matches, and for every other mod, MonoMod's own lookup runs unchanged.
+Tested: offline checks only; not tested in game yet.
+Turn it off: `HandlerLookup = false`. This also turns off the removed-hook replacements below.
+
+**Items that use hooks the game removed**
+What we saw: six TinkersSatchel items hook game methods that game 1.5.x removed or moved, so their setup can't run at all: Golden Gear, Wrangler, Pack Box, Go Faster, Mug and Timelost Rum. Unstable Bomb's zone hook doesn't fit either, because the method now returns a value.
+What this changes: at TinkersSatchel's first install, each of the six items' install and uninstall is rebuilt without its removed hook. That hook's work runs from a patch on the method the game uses now, and only while the item is installed:
+- Golden Gear: its gold count runs after `CharacterMaster.GiveMoney(uint, bool)`, which replaced `GiveMoney(uint)`.
+- Wrangler: its recharge change runs before `GenericSkill.RunRecharge(float, bool)`, which replaced `RunRecharge(float)`.
+- Pack Box: its closed-box icon is set from `EquipmentIcon.LateUpdate`, which replaced `Update`, and put back to the open box after unpacking.
+- Go Faster: its stripes on the utility skill icon come from `SkillIcon.LateUpdate`, which replaced `Update`.
+- Mug and Timelost Rum: their handling of Rex's flower runs in `AimThrowableBase.FireProjectile`, which fires it now.
+- Unstable Bomb: a bomb in an out-of-bounds zone is skipped the same way through `MapZone.TryZoneStart`, which returns bool since 1.5.0.
+
+The items' effects and numbers are TinkersSatchel's own; this only moves each hook to the method the game uses now. The items still have to be turned on in TinkersSatchel's own config, and turning one on or off during a game uses the same rebuilt setup.
+Who needs it: every PC, because the items have to load the same way on each. Tested: offline checks only; not tested in game yet.
+Turn it off: `RemovedHookReplacements = false`. It needs `ItemSetupIsolation` and `HandlerLookup`, and turns itself off (with a log line) when either is off.
 
 **A taunted enemy whose target has no body**
 While an enemy is taunted, TinkersSatchel's taunt tick looks up the body of the enemy's current target. When that target is still there but has no body, the lookup fails on every physics tick.
@@ -65,19 +85,26 @@ Turn it on: `HeadsetNoInventory = true`.
 |---|---|---|
 | `SkipOutdatedHooks` | true | Skips and logs a TinkersSatchel hook that doesn't match this game version. |
 | `ItemSetupIsolation` | true | Runs each item's setup steps on their own. |
+| `HandlerLookup` | true | Finds TinkersSatchel's hook handlers by name, so one method that can't load doesn't stop the other hooks in its item. |
 | `ItemTextRefresh` | true | Sets item names and descriptions after a language change. |
 | `AutoConfigUpdate` | true | Runs the per-frame config update through the game's current language method. |
 | `TauntStaleTarget` | true | Clears a taunted enemy's target that has no body. Host only. |
 | `IcarusMissingMaster` | true | Reads a missing attacker master's luck as zero. Host only. |
 | `HeadsetNoInventory` | false | Skips Headset's update work for bodies with no inventory. |
+| `RemovedHookReplacements` | true | Gives the seven items above a replacement hook on the method the game uses now. Needs `ItemSetupIsolation` and `HandlerLookup`. |
 
 ## What it doesn't do
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
-- It doesn't change TinkersSatchel's items, balance or settings.
+- It doesn't change TinkersSatchel's items, balance or settings. It doesn't turn items on; that stays in TinkersSatchel's config.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
+
+## Known limits
+
+- **Wrangler's recharge.** TinkersSatchel 6.0.1 multiplies a wrangled body's skill recharge by 40% at one stack (plus 40% per extra stack), the same numbers it adds to attack speed. At one stack that slows the recharge. The replacement keeps TinkersSatchel's math as it is.
+- **The HUD replacements (Pack Box, Go Faster)** run on the game's HUD every frame while the item is installed. They do nothing when no one holds the item.
 
 ## Install
 
@@ -94,10 +121,15 @@ Report them on this patch's GitHub issues page, **not to ThinkInvis**. Say your 
 In the log, look for `[TinkersSatchel Unofficial Patch]`. When it works, you'll see:
 
 - `Settings: ...` and `TinkersSatchel found`
+- `Handler lookup: MonoMod finds TinkersSatchel's hook handlers by name ...`
 - `Outdated hooks: a TinkersSatchel hook that doesn't match this game version is skipped and logged`
 - `Item setup isolation: each item runs ...'s steps on its own`, once for each of the two setup loops
 - `Config update: ...` and `Icarus missing master: ...`
 - `Skipped a hook that doesn't match this game version: ...`, once for each skipped hook
+- `Removed hooks: items whose setup uses a hook this game version removed get that setup rebuilt at TinkersSatchel's first install`
+- `Removed hooks: rebuilt 12 item setup steps without their removed hook ...`, once TinkersSatchel installs its items
+- `Handler lookup: skipped ...`, once for each handler that can't load on this game version
+- `Removed hooks: <item> ...`, once for each of the seven items that is turned on, when it first installs
 - `Item text: ...`
 - `Taunt stale target: ...`, at the first run start
 

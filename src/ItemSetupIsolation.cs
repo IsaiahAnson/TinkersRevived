@@ -76,6 +76,8 @@ namespace TinkersSatchelUnofficialPatch
         {
             try
             {
+                // Items whose Install or Uninstall uses a removed hook run their rebuilt steps instead (RemovedHookReplacements).
+                if (ItemRebuild.TryRun(module, step)) return;
                 byName[step].Invoke(module, null);
             }
             catch (Exception e)
