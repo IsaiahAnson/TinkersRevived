@@ -1,0 +1,509 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace TinkersSatchelUnofficialPatch
+{
+    /// <summary>
+    /// Replacement hooks for the TinkersSatchel hooks game 1.5.x removed or changed. Each does what the mod's own handler
+    /// did, on the method the game uses now, and only while its item is installed:
+    /// <list type="bullet">
+    /// <item>Golden Gear: CharacterMaster.GiveMoney gained a second parameter. The gold count runs after GiveMoney(uint, bool),
+    /// which the one-parameter version now calls.</item>
+    /// <item>Wrangler: GenericSkill.RunRecharge gained a second parameter. The recharge change runs before RunRecharge(float, bool),
+    /// which the one-parameter version and RechargeFraction now call.</item>
+    /// <item>Pack Box and Go Faster: the HUD icons moved their per-frame work from Update to LateUpdate. Pack Box writes the
+    /// closed-box texture after the game's own icon update each frame, as its Update hook did; the game writes the open box
+    /// back itself, and putting it back here is only a fallback for a HUD that doesn't.</item>
+    /// <item>Mug and Timelost Rum: Rex's flower (AimFlower) no longer has its own FireProjectile; the base one in
+    /// AimThrowableBase fires it, so their flower handling runs there when the state is AimFlower.</item>
+    /// <item>Unstable Bomb: MapZone.TryZoneStart now returns bool, so its hook doesn't fit. A bomb in an out-of-bounds zone
+    /// is skipped the same way, returning false (nothing happened).</item>
+    /// </list>
+    /// Everything is found by name when an item first installs (the game is running by then), never while DLLs load.
+    /// </summary>
+    public static class RemovedHooks
+    {
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        public const string GoldenGearKey = "GoldenGear.CharacterMaster_GiveMoney", WranglerKey = "Wrangler.GenericSkill_RunRecharge",
+            PackBoxKey = "PackBox.EquipmentIcon_Update", GoFasterKey = "GoFaster.SkillIcon_Update", MugKey = "Mug.AimFlower_FireProjectile",
+            RumKey = "TimelostRum.AimFlower_FireProjectile", UnstableBombKey = "UnstableBomb.MapZone_TryZoneStart";
+        public static readonly string[] Keys = { GoldenGearKey, WranglerKey, PackBoxKey, GoFasterKey, MugKey, RumKey, UnstableBombKey };
+        const string Ns = "ThinkInvisible.TinkersSatchel.";
+
+        static Harmony harmony;
+        static Assembly mod;
+        static readonly HashSet<string> ready = new HashSet<string>(), failed = new HashSet<string>();
+        static bool flowerPatched;
+
+        /// <summary>Finds RoR2's assembly; the harness swaps in its own stand-ins.</summary>
+        public static Func<Assembly> FindGame;
+        /// <summary>Unity component calls; the harness swaps in stand-ins (null means Unity's own).</summary>
+        public static Func<object, Type, object> ComponentOf, AddComponentTo;
+        public static int Errors;
+
+        // The installed item for each replacement (null while that item is off).
+        static object goldenGear, wrangler, packBox, goFaster, mug, rum, unstableBomb;
+
+        /// <summary>One switch per removed hook: (item, on). ItemRebuild and the hook guard flip them as items install.</summary>
+        public static Dictionary<string, Action<object, bool>> Create(Harmony h, Assembly modAsm)
+        {
+            harmony = h;
+            mod = modAsm;
+            var d = new Dictionary<string, Action<object, bool>>();
+            foreach (var k in Keys)
+            {
+                var key = k;
+                d[key] = (item, on) => Set(key, item, on);
+            }
+            return d;
+        }
+
+        /// <summary>The key for a hook the guard skipped or let go: its TinkersSatchel class and handler name.</summary>
+        public static string KeyOf(Delegate hook)
+        {
+            try { return hook?.Method?.DeclaringType?.Name + "." + hook?.Method?.Name; }
+            catch { return null; }
+        }
+
+        public static object Active(string key)
+        {
+            switch (key)
+            {
+                case GoldenGearKey: return goldenGear;
+                case WranglerKey: return wrangler;
+                case PackBoxKey: return packBox;
+                case GoFasterKey: return goFaster;
+                case MugKey: return mug;
+                case RumKey: return rum;
+                case UnstableBombKey: return unstableBomb;
+                default: return null;
+            }
+        }
+
+        static void Assign(string key, object item)
+        {
+            switch (key)
+            {
+                case GoldenGearKey: goldenGear = item; break;
+                case WranglerKey: wrangler = item; break;
+                case PackBoxKey: packBox = item; break;
+                case GoFasterKey: goFaster = item; break;
+                case MugKey: mug = item; break;
+                case RumKey: rum = item; break;
+                case UnstableBombKey: unstableBomb = item; break;
+            }
+        }
+
+        static void Set(string key, object item, bool on)
+        {
+            if (!on)
+            {
+                if (ReferenceEquals(Active(key), item)) Assign(key, null);
+                return;
+            }
+            if (failed.Contains(key)) return;
+            if (!ready.Contains(key))
+            {
+                try
+                {
+                    var line = PatchFor(key);
+                    ready.Add(key);
+                    Preloader.Log.LogInfo("Removed hooks: " + line);
+                }
+                catch (Exception e)
+                {
+                    failed.Add(key);
+                    Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} isn't the expected shape (the game or TinkersSatchel changed?), not applied: {Preloader.Innermost(e).Message}");
+                    return;
+                }
+            }
+            Assign(key, item);
+        }
+
+        /// <summary>After this many errors a replacement is switched off for the session, so a per-frame one that keeps
+        /// failing can't build an exception every frame.</summary>
+        public const int SwitchOffAfter = 10;
+        static readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
+
+        static void Fail(string key, Exception e)
+        {
+            Errors++;
+            errorCounts.TryGetValue(key, out var n);
+            errorCounts[key] = ++n;
+            if (n == 1)
+                Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} threw and was skipped for this call (logged once): {Preloader.Innermost(e)}");
+            if (n == SwitchOffAfter)
+            {
+                failed.Add(key);
+                Assign(key, null);
+                Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} threw {n} times, so it is switched off until the game restarts");
+            }
+        }
+
+        // ---------- lookups ----------
+
+        static Assembly Game() => (FindGame ?? Preloader.GameAssembly)() ?? throw new InvalidOperationException("RoR2 isn't loaded");
+        static Type GameType(string name) => Game().GetType(name, false) ?? throw new MissingMemberException(name);
+        static Type ModType(string name) => mod.GetType(Ns + name, false) ?? throw new MissingMemberException(Ns + name);
+
+        static MethodInfo Method(Type t, string name, params Type[] args) =>
+            t.GetMethod(name, Any, null, args, null) ?? throw new MissingMethodException(t.FullName, name);
+
+        /// <summary>Reads a field or property by name (the publicized game DLL TinkersSatchel was built on shows some private fields).</summary>
+        sealed class Member
+        {
+            readonly FieldInfo field;
+            readonly PropertyInfo property;
+            public readonly Type Type;
+            public Member(Type t, string name)
+            {
+                for (var x = t; x != null && field == null && property == null; x = x.BaseType)
+                {
+                    field = x.GetField(name, Any | BindingFlags.DeclaredOnly);
+                    if (field == null) property = x.GetProperty(name, Any | BindingFlags.DeclaredOnly);
+                }
+                if (field == null && property == null) throw new MissingMemberException(t.FullName, name);
+                Type = field?.FieldType ?? property.PropertyType;
+            }
+            public object Get(object o) => field != null ? field.GetValue(o) : property.GetValue(o, null);
+            public void Set(object o, object v)
+            {
+                if (field != null) field.SetValue(o, v);
+                else property.SetValue(o, v, null);
+            }
+        }
+
+        static bool Alive(object o) => o is UnityEngine.Object u ? u : o != null;
+        static object GetComponent(object c, Type t) => ComponentOf != null ? ComponentOf(c, t) : UnityGetComponent(c, t);
+        static object AddComponent(object c, Type t) => AddComponentTo != null ? AddComponentTo(c, t) : UnityAddComponent(c, t);
+        // Kept apart so the callers compile without Unity's native calls (the offline harness runs them with stand-ins).
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static object UnityGetComponent(object c, Type t) => ((Component)c).GetComponent(t);
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static object UnityAddComponent(object c, Type t) => ((Component)c).gameObject.AddComponent(t);
+
+        static void Patch(MethodBase target, string prefix = null, string postfix = null, string finalizer = null)
+        {
+            HarmonyMethod M(string n) => n == null ? null : new HarmonyMethod(typeof(RemovedHooks).GetMethod(n, BindingFlags.NonPublic | BindingFlags.Static));
+            harmony.Patch(target, prefix: M(prefix), postfix: M(postfix), finalizer: M(finalizer));
+        }
+
+        static string PatchFor(string key)
+        {
+            switch (key)
+            {
+                case GoldenGearKey:
+                {
+                    var master = GameType("RoR2.CharacterMaster");
+                    var target = Method(master, "GiveMoney", typeof(uint), typeof(bool));
+                    ggHasBody = new Member(master, "hasBody");
+                    ggGetBody = Method(master, "GetBody");
+                    ggCount = Method(ModType("GoldenGear"), "GetCountEffective", master);
+                    ggComponent = ModType("GoldenGearComponent");
+                    ggMoney = new Member(ggComponent, "cachedMoney");
+                    Patch(target, postfix: nameof(GiveMoneyPostfix));
+                    return "Golden Gear counts gold from CharacterMaster.GiveMoney(uint, bool), which replaced the hooked GiveMoney(uint)";
+                }
+                case WranglerKey:
+                {
+                    var skill = GameType("RoR2.GenericSkill");
+                    var target = Method(skill, "RunRecharge", typeof(float), typeof(bool));
+                    wSkillBody = new Member(skill, "characterBody");
+                    wReceiver = ModType("WranglerReceiverComponent");
+                    wCount = new Member(wReceiver, "cachedWranglerCount");
+                    var w = ModType("Wrangler");
+                    wBase = new Member(w, "baseExtraSpeed");
+                    wStack = new Member(w, "stackExtraSpeed");
+                    Patch(target, prefix: nameof(RunRechargePrefix));
+                    return "Wrangler changes skill recharge in GenericSkill.RunRecharge(float, bool), which replaced the hooked RunRecharge(float)";
+                }
+                case PackBoxKey:
+                {
+                    var icon = GameType("RoR2.UI.EquipmentIcon");
+                    var target = Method(icon, "LateUpdate");
+                    pbImage = new Member(icon, "iconImage");
+                    pbTexture = new Member(pbImage.Type, "texture");
+                    pbData = new Member(icon, "currentDisplayData");
+                    pbDataDef = new Member(pbData.Type, "equipmentDef");
+                    pbSlot = new Member(icon, "targetEquipmentSlot");
+                    pbSlotBody = new Member(GameType("RoR2.EquipmentSlot"), "characterBody");
+                    pbPickupSprite = new Member(GameType("RoR2.EquipmentDef"), "pickupIconSprite");
+                    var p = ModType("PackBox");
+                    pbDef = new Member(p, "equipmentDef");
+                    pbClosed = new Member(p, "secondaryIconResource");
+                    pbTracker = ModType("PackBoxTracker");
+                    pbPacked = new Member(pbTracker, "packedObject");
+                    Patch(target, postfix: nameof(EquipmentIconPostfix));
+                    return "Pack Box sets its closed-box icon from EquipmentIcon.LateUpdate, which replaced EquipmentIcon.Update";
+                }
+                case GoFasterKey:
+                {
+                    var icon = GameType("RoR2.UI.SkillIcon");
+                    var target = Method(icon, "LateUpdate");
+                    gfSlot = new Member(icon, "targetSkillSlot");
+                    gfPcmc = new Member(icon, "playerCharacterMasterController");
+                    gfBody = new Member(GameType("RoR2.PlayerCharacterMasterController"), "body");
+                    var g = ModType("GoFaster");
+                    gfCount = Method(g, "GetCountEffective", GameType("RoR2.CharacterBody"));
+                    gfOverlay = new Member(g, "skillIconOverlay");
+                    gfCanvas = Type.GetType("UnityEngine.Canvas, UnityEngine.UIModule", true);
+                    gfImage = Type.GetType("UnityEngine.UI.Image, UnityEngine.UI", true);
+                    gfSprite = new Member(gfImage, "sprite");
+                    gfMaskable = new Member(gfImage, "maskable");
+                    gfRaycast = new Member(gfImage, "raycastTarget");
+                    gfColor = new Member(gfImage, "color");
+                    Patch(target, postfix: nameof(SkillIconPostfix));
+                    return "Go Faster shows its stripes on the utility skill icon from SkillIcon.LateUpdate, which replaced SkillIcon.Update";
+                }
+                case MugKey:
+                case RumKey:
+                {
+                    var isMug = key == MugKey;
+                    var item = ModType(isMug ? "Mug" : "TimelostRum");
+                    var ignore = new Member(item, "ignoreStack");
+                    if (isMug)
+                    {
+                        mugIgnore = ignore;
+                        mugFire = Method(item, "FireCustomProjectiles", GameType("RoR2.CharacterBody"), typeof(float), GameType("RoR2.ProcChainMask"));
+                    }
+                    else rumIgnore = ignore;
+                    if (!flowerPatched)
+                    {
+                        var throwable = GameType("EntityStates.AimThrowableBase");
+                        var target = Method(throwable, "FireProjectile");
+                        flowerState = GameType("EntityStates.Treebot.Weapon.AimFlower");
+                        if (!throwable.IsAssignableFrom(flowerState)) throw new InvalidOperationException("AimFlower no longer comes from AimThrowableBase");
+                        flowerBody = new Member(GameType("EntityStates.EntityState"), "characterBody");
+                        flowerDamage = new Member(GameType("EntityStates.BaseState"), "damageStat");
+                        procChainMask = GameType("RoR2.ProcChainMask");
+                        Patch(target, prefix: nameof(FlowerPrefix), postfix: nameof(FlowerPostfix), finalizer: nameof(FlowerFinalizer));
+                        flowerPatched = true;
+                    }
+                    return (isMug ? "Mug" : "Timelost Rum") + " handles Rex's flower in AimThrowableBase.FireProjectile, which now fires it instead of AimFlower.FireProjectile";
+                }
+                case UnstableBombKey:
+                {
+                    var zone = GameType("RoR2.MapZone");
+                    var target = zone.GetMethod("TryZoneStart", Any) ?? throw new MissingMethodException(zone.FullName, "TryZoneStart");
+                    if (target.ReturnType != typeof(bool) || target.GetParameters().Length != 1) throw new InvalidOperationException("TryZoneStart isn't (Collider) -> bool");
+                    ubZoneType = new Member(zone, "zoneType");
+                    ubExplode = ModType("ProjectileExplodeOnDeath");
+                    Patch(target, prefix: nameof(TryZoneStartPrefix));
+                    return "Unstable Bomb's out-of-bounds check runs on MapZone.TryZoneStart, which returns bool since game 1.5.0";
+                }
+                default:
+                    throw new ArgumentException(key);
+            }
+        }
+
+        // ---------- Golden Gear ----------
+
+        static Member ggHasBody, ggMoney;
+        static MethodInfo ggGetBody, ggCount;
+        static Type ggComponent;
+
+        static void GiveMoneyPostfix(object __instance, uint __0)
+        {
+            var item = goldenGear;
+            if (item == null || !Alive(__instance)) return;
+            try
+            {
+                if (!(bool)ggHasBody.Get(__instance) || (int)ggCount.Invoke(item, new[] { __instance }) == 0) return;
+                var body = ggGetBody.Invoke(__instance, null);
+                var c = GetComponent(body, ggComponent);
+                if (!Alive(c)) c = AddComponent(body, ggComponent);
+                ggMoney.Set(c, (uint)ggMoney.Get(c) + __0);
+            }
+            catch (Exception e) { Fail(GoldenGearKey, e); }
+        }
+
+        // ---------- Wrangler ----------
+
+        static Member wSkillBody, wCount, wBase, wStack;
+        static Type wReceiver;
+
+        static void RunRechargePrefix(object __instance, ref float __0)
+        {
+            var item = wrangler;
+            if (item == null) return;
+            try
+            {
+                var body = wSkillBody.Get(__instance);
+                if (!Alive(body)) return;
+                var c = GetComponent(body, wReceiver);
+                if (!Alive(c)) return;
+                var n = (int)wCount.Get(c);
+                if (n > 0) __0 *= (float)wBase.Get(item) + (float)wStack.Get(item) * (n - 1);
+            }
+            catch (Exception e) { Fail(WranglerKey, e); }
+        }
+
+        // ---------- Pack Box ----------
+
+        static Member pbImage, pbTexture, pbData, pbDataDef, pbSlot, pbSlotBody, pbPickupSprite, pbDef, pbClosed, pbPacked;
+        static Type pbTracker;
+
+        static void EquipmentIconPostfix(object __instance)
+        {
+            var item = packBox;
+            if (item == null || !Alive(__instance)) return;
+            try
+            {
+                var image = pbImage.Get(__instance);
+                if (!Alive(image)) return;
+                var def = pbDef.Get(item) as UnityEngine.Object;
+                var shown = pbDataDef.Get(pbData.Get(__instance)) as UnityEngine.Object;
+                if (!def || shown != def) return;
+                var slot = pbSlot.Get(__instance);
+                if (!Alive(slot)) return;
+                var body = pbSlotBody.Get(slot);
+                if (!Alive(body)) return;
+                var tracker = GetComponent(body, pbTracker);
+                var packed = Alive(tracker) && Alive(pbPacked.Get(tracker));
+                var closed = (pbClosed.Get(item) as Sprite)?.texture;
+                if (!closed) return;
+                var current = pbTexture.Get(image) as Texture;
+                if (packed)
+                {
+                    if (current != closed) pbTexture.Set(image, closed);
+                }
+                else if (current == closed)
+                {
+                    // Fallback only: game 1.5.1's HUD writes the open box again every frame before this runs (AsyncRawImage), so
+                    // this fires only on a HUD that doesn't, which would otherwise keep showing the closed box.
+                    var open = (pbPickupSprite.Get(def) as Sprite)?.texture;
+                    if (open) pbTexture.Set(image, open);
+                }
+            }
+            catch (Exception e) { Fail(PackBoxKey, e); }
+        }
+
+        // ---------- Go Faster ----------
+
+        static Member gfSlot, gfPcmc, gfBody, gfOverlay, gfSprite, gfMaskable, gfRaycast, gfColor;
+        static MethodInfo gfCount;
+        static Type gfCanvas, gfImage;
+
+        static void SkillIconPostfix(object __instance)
+        {
+            var item = goFaster;
+            if (item == null || !Alive(__instance)) return;
+            try
+            {
+                if (Convert.ToInt32(gfSlot.Get(__instance)) != 2) return;   // SkillSlot.Utility
+                var pcmc = gfPcmc.Get(__instance);
+                if (!Alive(pcmc)) return;
+                var icon = (Component)__instance;
+                var found = icon.transform.Find("GoFasterStripesPanel");
+                GameObject panel;
+                if (found == null)
+                {
+                    // Same panel as TinkersSatchel's own handler.
+                    panel = new GameObject("GoFasterStripesPanel");
+                    var rect = panel.AddComponent<RectTransform>();
+                    rect.SetParent(icon.transform, false);
+                    rect.SetSiblingIndex(2);
+                    rect.anchorMin = Vector2.zero;
+                    rect.pivot = Vector2.one / 2f;
+                    rect.anchorMax = Vector2.one;
+                    rect.localPosition = new Vector3(-18f, 18f, 0f);
+                    rect.localScale = Vector3.one * 1.1f;
+                    rect.offsetMin = Vector2.zero;
+                    rect.offsetMax = Vector2.zero;
+                    panel.layer = 5;
+                    panel.AddComponent(gfCanvas);
+                    var image = panel.AddComponent(gfImage);
+                    gfSprite.Set(image, gfOverlay.Get(item));
+                    gfMaskable.Set(image, true);
+                    gfRaycast.Set(image, false);
+                    gfColor.Set(image, Color.white);
+                }
+                else panel = found.gameObject;
+                var on = (int)gfCount.Invoke(item, new[] { gfBody.Get(pcmc) }) > 0;
+                if (panel.activeSelf != on) panel.SetActive(on);
+            }
+            catch (Exception e) { Fail(GoFasterKey, e); }
+        }
+
+        // ---------- Mug and Timelost Rum: Rex's flower ----------
+
+        static Member mugIgnore, rumIgnore, flowerBody, flowerDamage;
+        static MethodInfo mugFire;
+        static Type flowerState, procChainMask;
+
+        /// <summary>The items whose flower handling started for this shot (their ignoreStack was raised).</summary>
+        public sealed class FlowerShot { public object Mug, Rum; }
+
+        static void FlowerPrefix(object __instance, out FlowerShot __state)
+        {
+            __state = null;
+            var m = mug;
+            var r = rum;
+            if ((m == null && r == null) || __instance == null || !flowerState.IsInstanceOfType(__instance)) return;
+            // Like their AimFlower handlers: projectiles fired during the shot don't count as extra ones. Each item goes into
+            // the shot right after its counter goes up, so the finalizer lowers exactly what was raised.
+            var shot = __state = new FlowerShot();
+            if (m != null)
+            {
+                try { mugIgnore.Set(m, (int)mugIgnore.Get(m) + 1); shot.Mug = m; }
+                catch (Exception e) { Fail(MugKey, e); }
+            }
+            if (r != null)
+            {
+                try { rumIgnore.Set(r, (int)rumIgnore.Get(r) + 1); shot.Rum = r; }
+                catch (Exception e) { Fail(RumKey, e); }
+            }
+        }
+
+        static void FlowerPostfix(object __instance, FlowerShot __state)
+        {
+            if (__state?.Mug == null) return;
+            try
+            {
+                // Mug's AimFlower handler fired its own projectiles after the flower.
+                mugFire.Invoke(__state.Mug, new[] { flowerBody.Get(__instance), flowerDamage.Get(__instance), Activator.CreateInstance(procChainMask) });
+            }
+            catch (Exception e) { Fail(MugKey, e); }
+        }
+
+        static void FlowerFinalizer(FlowerShot __state)
+        {
+            if (__state == null) return;
+            if (__state.Mug != null)
+            {
+                try { mugIgnore.Set(__state.Mug, (int)mugIgnore.Get(__state.Mug) - 1); }
+                catch (Exception e) { Fail(MugKey, e); }
+            }
+            if (__state.Rum != null)
+            {
+                try { rumIgnore.Set(__state.Rum, (int)rumIgnore.Get(__state.Rum) - 1); }
+                catch (Exception e) { Fail(RumKey, e); }
+            }
+        }
+
+        // ---------- Unstable Bomb ----------
+
+        static Member ubZoneType;
+        static Type ubExplode;
+
+        static bool TryZoneStartPrefix(object __instance, object __0, ref bool __result)
+        {
+            if (unstableBomb == null) return true;
+            try
+            {
+                if (!Alive(__instance) || Convert.ToInt32(ubZoneType.Get(__instance)) != 0 || !Alive(__0)) return true;   // 0: ZoneType.OutOfBounds
+                if (!Alive(GetComponent(__0, ubExplode))) return true;
+                __result = false;
+                return false;
+            }
+            catch (Exception e)
+            {
+                Fail(UnstableBombKey, e);
+                return true;
+            }
+        }
+    }
+}

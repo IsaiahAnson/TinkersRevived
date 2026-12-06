@@ -65,6 +65,7 @@ namespace TinkersSatchelUnofficialPatch
             Log.LogInfo($"TinkersSatchel found (assembly {mod.GetName().Version})");
             foreach (var line in plan.StepAside)
                 Log.LogInfo(line);
+            if (plan.HandlerLookup) Guarded("Handler lookup", () => HandlerLookup.Apply(h, mod));
             if (plan.HookGuard)
                 Guarded("Outdated hooks", () => OutdatedHookGuard.Apply(h, mod, plan.SkipOutdatedHooks,
                     plan.ItemTextRefresh ? () => ItemTextRefresh.OnLanguageHookRejected(h, mod) : (Action)null));
@@ -77,6 +78,24 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.TauntStaleTarget) Guarded("Taunt stale target", () => TauntStaleTarget.Apply(h, mod, GameAssembly()));
             if (plan.IcarusMissingMaster) Guarded("Icarus missing master", () => IcarusMissingMaster.Apply(h, mod, GameAssembly()));
             if (plan.HeadsetNoInventory) Guarded("Headset no inventory", () => HeadsetNoInventory.Apply(h, mod));
+            if (plan.RemovedHookReplacements) Guarded("Removed hooks", () => ApplyRemovedHooks(h, mod));
+        }
+
+        // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
+        // hook still exists with a different return type, so its replacement follows the hook guard's skip of it.
+        static void ApplyRemovedHooks(Harmony h, Assembly mod)
+        {
+            var replacements = RemovedHooks.Create(h, mod);
+            // The guard's events first, so a rebuild that fails to apply can't take Unstable Bomb's replacement with it.
+            OutdatedHookGuard.HookSkipped += (target, hook) => SwitchReplacement(replacements, hook, true);
+            OutdatedHookGuard.RemoveIgnored += (target, hook) => SwitchReplacement(replacements, hook, false);
+            ItemRebuild.Apply(h, mod, replacements);
+        }
+
+        static void SwitchReplacement(Dictionary<string, Action<object, bool>> replacements, Delegate hook, bool on)
+        {
+            var key = RemovedHooks.KeyOf(hook);
+            if (key != null && hook.Target != null && replacements.TryGetValue(key, out var set)) set(hook.Target, on);
         }
 
         static void Guarded(string what, Action apply)
@@ -105,7 +124,8 @@ namespace TinkersSatchelUnofficialPatch
     /// <summary>Which changes run this launch: the settings, minus anything CompatShield already does.</summary>
     public sealed class Plan
     {
-        public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory;
+        public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
+            HandlerLookup, RemovedHookReplacements;
         public readonly List<string> StepAside = new List<string>();
 
         // The hook guard also spots the language hook, so it is needed for either change.
@@ -122,6 +142,18 @@ namespace TinkersSatchelUnofficialPatch
             p.TauntStaleTarget = Take(p, s.TauntStaleTarget, cs.ErrorLoopGuards, "TauntStaleTarget", "ErrorLoopGuards");
             p.IcarusMissingMaster = Take(p, s.IcarusMissingMaster, cs.ErrorLoopGuards, "IcarusMissingMaster", "ErrorLoopGuards");
             p.HeadsetNoInventory = Take(p, s.HeadsetNoInventory, cs.HeadsetCostFix, "HeadsetNoInventory", "HeadsetCostFix");
+            // CompatShield has neither of these. The replacements need this patch's own isolation (the startup install goes
+            // through it) and the handler lookup (the rebuilt install subscribes hooks from the same classes).
+            p.HandlerLookup = s.HandlerLookup;
+            p.RemovedHookReplacements = s.RemovedHookReplacements;
+            if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
+            {
+                p.RemovedHookReplacements = false;
+                p.StepAside.Add("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup, and one of them is off or left to CompatShield, so it is off this launch");
+            }
+            // Unstable Bomb's replacement switches on when this patch's hook guard skips the bomb's old hook.
+            if (p.RemovedHookReplacements && !p.SkipOutdatedHooks)
+                p.StepAside.Add("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks, which is off or left to CompatShield, so Unstable Bomb keeps its old zone behaviour this launch");
             return p;
         }
 
