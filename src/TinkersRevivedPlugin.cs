@@ -17,7 +17,7 @@ namespace TinkersRevived
     {
         public const string Guid = "com.Mentalize.TinkersRevived";
         public const string Name = "Tinkers Revived";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         public static ManualLogSource Log { get; private set; }
         public static Settings Cfg { get; private set; }

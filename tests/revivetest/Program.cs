@@ -140,8 +140,8 @@ namespace ReviveTest
             if (plugin == null) return;
 
             var pa = plugin.CustomAttributes.First(a => a.AttributeType.FullName == "BepInEx.BepInPlugin").ConstructorArguments.Select(a => a.Value as string).ToArray();
-            Check("BepInPlugin is (com.Mentalize.TinkersRevived, Tinkers Revived, 0.1.0)",
-                pa.SequenceEqual(new[] { "com.Mentalize.TinkersRevived", "Tinkers Revived", "0.1.0" }));
+            Check("BepInPlugin is (com.Mentalize.TinkersRevived, Tinkers Revived, 0.2.0)",
+                pa.SequenceEqual(new[] { "com.Mentalize.TinkersRevived", "Tinkers Revived", "0.2.0" }));
 
             var deps = plugin.CustomAttributes.Where(a => a.AttributeType.FullName == "BepInEx.BepInDependency")
                 .Select(a => (guid: a.ConstructorArguments[0].Value as string,
@@ -178,7 +178,7 @@ namespace ReviveTest
             var manifest = File.ReadAllText(manifestPath);
             string Field(string key) => Regex.Match(manifest, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
             Check("manifest name is TinkersRevived", Field("name") == "TinkersRevived");
-            Check("manifest version_number is 0.1.0", Field("version_number") == "0.1.0");
+            Check("manifest version_number is 0.2.0", Field("version_number") == "0.2.0");
             Check("manifest description is under 250 characters", Field("description").Length > 0 && Field("description").Length < 250);
             foreach (var dep in new[] { "ThinkInvis-TinkersSatchel-6.0.1", "RiskofThunder-R2API_Core-5.3.0", "RiskofThunder-R2API_ContentManagement-1.1.0",
                                         "RiskofThunder-R2API_Items-1.0.8", "RiskofThunder-R2API_Language-1.1.0" })
