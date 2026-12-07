@@ -115,6 +115,15 @@ namespace TinkersRevived
             return delta.Where(kv => kv.Value != 0).ToDictionary(kv => kv.Key, kv => kv.Value);
         }
 
+        // Notes one change in the record of copies as it is made: item -> count, with no zero or negative entries.
+        // A removal drops the whole recorded amount even when fewer stacks were left to take.
+        public static void Record(IDictionary<int, int> given, int item, int delta)
+        {
+            int count = (given.TryGetValue(item, out var n) ? n : 0) + delta;
+            if (count > 0) given[item] = count;
+            else given.Remove(item);
+        }
+
         // Removes at most what this Mimic recorded and what is still there as channeled stacks; never negative.
         public static int SafeRemoveCount(int recorded, int channeledNow) => Math.Max(0, Math.Min(recorded, channeledNow));
 

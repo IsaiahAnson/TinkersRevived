@@ -61,7 +61,7 @@ Lines that mean something is off:
 - **`Art: missing <path>; placeholder used`**: TinkersSatchel's art moved. The game's mystery icon stands in.
 - **`TinkersSatchel's own version is back; ours stays off`** (after `Artifact of Reconfiguration:` or `Mostly-Tame Mimic:`): a newer TinkersSatchel has its own version again, so this one does nothing.
 - **`Mostly-Tame Mimic: Exclude names no item uses: <names>`**: a typo in `Exclude`, or an item from a mod that isn't installed. The other names still work.
-- **`Mostly-Tame Mimic: <step> failed; shown once`** or **`Mimic: reshuffle failed; shown once`**: something unexpected went wrong. Mimic leaves the inventory as it is and tries again on the next reshuffle.
+- **`Mostly-Tame Mimic: <step> failed; shown once`** or **`Mimic: reshuffle failed; shown once`**: something unexpected went wrong. Mimic still knows which copies it made, and tries again at the next reshuffle.
 
 With `DebugLog` on: `Reconfiguration: gave 2 extra slots to a player`, `Reconfiguration: used up equipment <name>`, and each stage `Reconfiguration: spawned <n> of <wanted> extra equipment interactables`. Under Sacrifice the line can end with `(under Sacrifice: multishops swapped for barrels <n>, skipped <n>)`. With Mimic on: `Mimic: <holder> now copies <n> item(s), <n> change(s)` at each reshuffle. With Mimic off: `Mostly-Tame Mimic: off, kept out of this run's drops` once per run.
 

@@ -63,6 +63,17 @@ namespace ReviveTest
                 MimicRules.Diff(given, new int[0]).OrderBy(k => k.Key).Select(k => k.Value).SequenceEqual(new[] { -2, -1 }));
             Check("Review Focus 2: SafeRemoveCount never takes more than is there, never negative", MimicRules.SafeRemoveCount(3, 1) == 1
                 && MimicRules.SafeRemoveCount(1, 3) == 1 && MimicRules.SafeRemoveCount(2, 0) == 0 && MimicRules.SafeRemoveCount(-1, 2) == 0);
+            // Final review: the record of copies is updated as each change happens, so it matches the inventory even if a
+            // later inventory-change handler (another mod's) throws.
+            var record = new Dictionary<int, int> { [1] = 2 };
+            MimicRules.Record(record, 1, -2);
+            MimicRules.Record(record, 3, 1);
+            Check("Record: a full removal drops the entry, a give adds one", !record.ContainsKey(1) && record[3] == 1 && record.Count == 1);
+            MimicRules.Record(record, 3, -5);
+            Check("Record: never keeps a zero or negative count", record.Count == 0);
+            var recorded = new Dictionary<int, int>(given);
+            foreach (var change in MimicRules.Diff(given, new[] { 1, 3, 3 })) MimicRules.Record(recorded, change.Key, change.Value);
+            Check("Record over every Diff change turns the record into the pick counts", recorded.Count == 2 && recorded[1] == 1 && recorded[3] == 2);
             Check("Review Focus 1: ShouldReshuffle never while busy", !MimicRules.ShouldReshuffle(true, true, 1, 2, true));
             Check("Review Focus 3: ShouldReshuffle never with 0 Mimics", !MimicRules.ShouldReshuffle(false, true, 1, 0, true));
             Check("ShouldReshuffle: timer, count change, copied item gone",
@@ -122,6 +133,10 @@ namespace ReviveTest
             Check("built plugin has TinkersRevived.MimicCopier", copier != null);
             Check("MimicCopier.Reshuffle applies its changes through Inventory.InventoryChangedHandler (one change event)",
                 CodeOf(copier, "Reshuffle").Any(i => CalledName(i) == "InventoryChangedHandler"));
+            Check("Final review: MimicCopier.Apply records each change as it makes it (MimicRules.Record)",
+                CodeOf(copier, "Apply").Any(i => CalledName(i) == "Record" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "MimicRules"));
+            Check("Final review: MimicCopier.Reshuffle doesn't rebuild the record after the change event (no Clear)", copier != null
+                && CodeOf(copier, "Reshuffle").Any() && !CodeOf(copier, "Reshuffle").Any(i => CalledName(i) == "Clear"));
             var permanent = new[] { "GiveItemPermanent", "RemoveItemPermanent", "GiveItem" };
             Check("MimicCopier and MimicItem never touch permanent items", copier != null && mimicItem != null
                 && !AllMethods(copier).Concat(AllMethods(mimicItem)).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)

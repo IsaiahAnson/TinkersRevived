@@ -110,9 +110,7 @@ namespace TinkersRevived
                 }
                 var picks = MimicRules.Pick(candidates, mimics, TinkersRevivedPlugin.Cfg.MimicWeights, TinkersRevivedPlugin.Cfg.MimicSpikiness, new XoroRandom(rng));
                 var diff = MimicRules.Diff(given, picks);
-                if (diff.Count > 0) inventory.InventoryChangedHandler(inv => Apply(inv, diff));
-                given.Clear();
-                foreach (var item in picks) given[item] = (given.TryGetValue(item, out var n) ? n : 0) + 1;
+                if (diff.Count > 0) inventory.InventoryChangedHandler(inv => Apply(inv, diff, given));
                 if (TinkersRevivedPlugin.Cfg.DebugLog)
                     TinkersRevivedPlugin.Log.LogInfo(MimicRules.ReshuffleLine(gameObject.name, picks.Count, diff.Count));
             }
@@ -120,17 +118,24 @@ namespace TinkersRevived
             finally { busy = false; }
         }
 
-        // Removals first, each at most what is still there as channeled stacks; then the new copies.
-        static void Apply(Inventory inv, Dictionary<int, int> diff)
+        // Removals first, each at most what is still there as channeled stacks; then the new copies. Each change is noted
+        // in the record as it's made, so the record matches the inventory even if another mod's change handler throws
+        // when the change event fires afterwards.
+        static void Apply(Inventory inv, Dictionary<int, int> diff, Dictionary<int, int> given)
         {
             foreach (var kv in diff)
             {
                 if (kv.Value >= 0) continue;
                 int remove = MimicRules.SafeRemoveCount(-kv.Value, inv.GetItemCountChanneled((ItemIndex)kv.Key));
                 if (remove > 0) inv.RemoveItemChanneled((ItemIndex)kv.Key, remove);
+                MimicRules.Record(given, kv.Key, kv.Value);
             }
             foreach (var kv in diff)
-                if (kv.Value > 0) inv.GiveItemChanneled((ItemIndex)kv.Key, kv.Value);
+            {
+                if (kv.Value <= 0) continue;
+                inv.GiveItemChanneled((ItemIndex)kv.Key, kv.Value);
+                MimicRules.Record(given, kv.Key, kv.Value);
+            }
         }
 
         // The last Mimic is gone (or Mimic is off): every recorded copy goes, then this component.
@@ -142,7 +147,7 @@ namespace TinkersRevived
                 {
                     busy = true;
                     var removals = given.ToDictionary(kv => kv.Key, kv => -kv.Value);
-                    inventory.InventoryChangedHandler(inv => Apply(inv, removals));
+                    inventory.InventoryChangedHandler(inv => Apply(inv, removals, given));
                 }
             }
             catch (Exception e) { Report(e); }
