@@ -1,8 +1,10 @@
 using System;
 using HarmonyLib;
+using MonoMod.RuntimeDetour;
 using R2API;
 using RoR2;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace TinkersRevived
 {
@@ -15,7 +17,9 @@ namespace TinkersRevived
         public const string DescToken = "TKREV_RUCKSACK_DESC";
 
         public static ItemDef Def { get; private set; }
-        static bool steppedAside, reportedCatalogError, reportedRuleBookError;
+        static bool steppedAside, reportedCatalogError, reportedRuleBookError, reportedDropError;
+        static Hook rollItemHook; // keeps the RollItem detour alive
+        static Action<ChestBehavior, UniquePickup> setPickup; // ChestBehavior.currentPickup's private setter
 
         public static bool IsOn => TinkersRevivedPlugin.Cfg.RucksackEnabled && !steppedAside && Def != null && Def.itemIndex != ItemIndex.None;
 
@@ -50,6 +54,39 @@ namespace TinkersRevived
         {
             ItemCatalog.availability.CallWhenAvailable(OnCatalogReady);
             Run.onServerRunSetRuleBookGlobal += OnRuleBook;
+            try
+            {
+                // By name: RollItem is marked [Obsolete], and the setter is private.
+                var rollItem = AccessTools.Method(typeof(ChestBehavior), "RollItem", Type.EmptyTypes)
+                    ?? throw new MissingMethodException("ChestBehavior", "RollItem");
+                var setter = AccessTools.PropertySetter(typeof(ChestBehavior), "currentPickup")
+                    ?? throw new MissingMethodException("ChestBehavior", "set_currentPickup");
+                setPickup = AccessTools.MethodDelegate<Action<ChestBehavior, UniquePickup>>(setter);
+                rollItemHook = new Hook(rollItem, new Action<Action<ChestBehavior>, ChestBehavior>(OnRollItem));
+                TinkersRevivedPlugin.Log.LogInfo("Scavenger's Rucksack: backpack drop applied");
+            }
+            catch (Exception e)
+            {
+                TinkersRevivedPlugin.Log.LogWarning($"Scavenger's Rucksack: backpack drop not applied ({e.GetType().Name}: {e.Message})");
+            }
+        }
+
+        // A Scavenger's backpack rolls its drop here (server, just before ItemDrop). On the host, with the Rucksack on,
+        // each roll can become a Rucksack. Other chests never use up a roll.
+        static void OnRollItem(Action<ChestBehavior> orig, ChestBehavior self)
+        {
+            orig(self);
+            try
+            {
+                if (!NetworkServer.active || !IsOn || self == null || setPickup == null || !RucksackRules.IsScavBackpack(self.gameObject.name)) return;
+                var rng = Run.instance?.treasureRng;
+                if (rng == null || !RucksackRules.ShouldReplaceDrop(true, true, rng.nextNormalizedFloat, TinkersRevivedPlugin.Cfg.RucksackDropChance)) return;
+                var pickup = PickupCatalog.FindPickupIndex(Def.itemIndex);
+                if (pickup.Equals(PickupIndex.none)) return; // keep the rolled drop rather than drop nothing
+                setPickup(self, new UniquePickup(pickup));
+                if (TinkersRevivedPlugin.Cfg.DebugLog) TinkersRevivedPlugin.Log.LogInfo(RucksackRules.DropLine);
+            }
+            catch (Exception e) { ReportRuntimeOnce(ref reportedDropError, "backpack drop", e); }
         }
 
         // Steps aside if TinkersSatchel's own Rucksack is back.
@@ -81,6 +118,14 @@ namespace TinkersRevived
             if (reported) return;
             reported = true;
             TinkersRevivedPlugin.Log.LogWarning($"Scavenger's Rucksack: {what} failed; shown once: {e.GetType().Name}: {e.Message}");
+        }
+
+        // In-run errors: short prefix, like MimicCopier's. The game carries on as if the Rucksack did nothing.
+        static void ReportRuntimeOnce(ref bool reported, string what, Exception e)
+        {
+            if (reported) return;
+            reported = true;
+            TinkersRevivedPlugin.Log.LogWarning($"Rucksack: {what} failed; shown once: {e.GetType().Name}: {e.Message}");
         }
     }
 }

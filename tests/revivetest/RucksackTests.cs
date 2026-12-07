@@ -68,6 +68,19 @@ namespace ReviveTest
             Check("ExtraSlots.Count reads RucksackItem.IsOn", CodeOf(extraSlots, "Count")
                 .Any(i => CalledName(i) == "get_IsOn" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "RucksackItem"));
 
+            // The backpack drop (Task 4)
+            var onRollItem = rucksackItem?.Methods.FirstOrDefault(m => m.Name == "OnRollItem");
+            Check("RucksackItem.OnRollItem exists", onRollItem != null);
+            Check("RucksackItem.OnRollItem catches its own errors", onRollItem?.Body.HasExceptionHandlers == true);
+            Check("Review Focus 5: RucksackItem.OnRollItem checks NetworkServer.active", CodeOf(rucksackItem, "OnRollItem").Any(IsServerCheck));
+            Check("RucksackItem.OnRollItem calls PickupCatalog.FindPickupIndex", CodeOf(rucksackItem, "OnRollItem")
+                .Any(i => CalledName(i) == "FindPickupIndex" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.PickupCatalog"));
+            Check("RucksackItem.OnRollItem builds a UniquePickup", CodeOf(rucksackItem, "OnRollItem")
+                .Any(i => i.OpCode == Cil.OpCodes.Newobj && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.UniquePickup"));
+            var hook = rucksackItem?.Methods.FirstOrDefault(m => m.Name == "Hook");
+            foreach (var name in new[] { "RollItem", "currentPickup" })
+                Check($"RucksackItem.Hook looks up \"{name}\" by name", hook != null && HasString(hook, name));
+
             // ---------- game facts (RoR2.dll) ----------
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
             var itemTag = FindType(RoR2Dll, "RoR2.ItemTag");
@@ -84,6 +97,27 @@ namespace ReviveTest
                 inventory?.Methods.FirstOrDefault(m => m.Name == "MyFixedUpdate")?.Body.Instructions.Any(i => CalledName(i) == "RefreshInventoryStateServer") == true);
             Check("Inventory.RefreshInventoryStateServer calls RecalculateEquipmentSetsServer",
                 inventory?.Methods.FirstOrDefault(m => m.Name == "RefreshInventoryStateServer")?.Body.Instructions.Any(i => CalledName(i) == "RecalculateEquipmentSetsServer") == true);
+
+            // The backpack drop (Task 4)
+            var chest = FindType(RoR2Dll, "RoR2.ChestBehavior");
+            Check("ChestBehavior.RollItem() is a public instance method with no parameters", chest?.Methods.Any(m => m.Name == "RollItem"
+                && m.IsPublic && !m.IsStatic && m.Parameters.Count == 0) == true);
+            Check("ChestBehavior.ItemDrop() is public", chest?.Methods.Any(m => m.Name == "ItemDrop" && m.IsPublic && m.Parameters.Count == 0) == true);
+            var current = chest?.Properties.FirstOrDefault(p => p.Name == "currentPickup");
+            Check("ChestBehavior.currentPickup is a UniquePickup with a public getter and a non-public setter",
+                current?.PropertyType.FullName == "RoR2.UniquePickup" && current.GetMethod?.IsPublic == true
+                && current.SetMethod != null && !current.SetMethod.IsPublic);
+            var opening = FindType(RoR2Dll, "EntityStates.ScavBackpack.Opening")?.Methods.FirstOrDefault(m => m.Name == "FixedUpdate" && m.HasBody)?.Body.Instructions.ToList();
+            int openActive = opening?.FindIndex(IsServerCheck) ?? -1;
+            int openRoll = opening?.FindIndex(i => CalledName(i) == "RollItem" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ChestBehavior") ?? -1;
+            int openDrop = opening?.FindIndex(i => CalledName(i) == "ItemDrop" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ChestBehavior") ?? -1;
+            Check("ScavBackpack.Opening.FixedUpdate checks NetworkServer.active, then calls ChestBehavior.RollItem, then ItemDrop",
+                openActive >= 0 && openRoll > openActive && openDrop > openRoll);
+            Check("UniquePickup has a public constructor taking one PickupIndex", FindType(RoR2Dll, "RoR2.UniquePickup")?.Methods.Any(m => m.IsConstructor
+                && !m.IsStatic && m.IsPublic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.PickupIndex") == true);
+            Check("PickupCatalog.FindPickupIndex(ItemIndex) is public static", FindType(RoR2Dll, "RoR2.PickupCatalog")?.Methods.Any(m => m.Name == "FindPickupIndex"
+                && m.IsPublic && m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.ItemIndex") == true);
+            Check("Run.treasureRng is a public instance field", run?.Fields.Any(f => f.Name == "treasureRng" && f.IsPublic && !f.IsStatic) == true);
         }
 
         // The int an ldc.i4 instruction pushes, or null for anything else.
