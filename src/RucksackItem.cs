@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using MonoMod.RuntimeDetour;
 using R2API;
@@ -20,6 +21,23 @@ namespace TinkersRevived
         static bool steppedAside, reportedCatalogError, reportedRuleBookError, reportedDropError;
         static Hook rollItemHook; // keeps the RollItem detour alive
         static Action<ChestBehavior, UniquePickup> setPickup; // ChestBehavior.currentPickup's private setter
+        static AccessTools.FieldRef<EquipmentSlot, EquipmentSlot.FireEquipmentResult> fireEquipmentResult;
+        static bool reportedUseError, reportedRummageError;
+
+        // A use that may have emptied its equipment, checked on a later tick (after Bottled Chaos and the rest of the use).
+        struct Pending
+        {
+            public Inventory inventory;
+            public EquipmentLocation location;
+            public float queuedAt;
+            public Pending(Inventory inventory, EquipmentLocation location, float queuedAt)
+            {
+                this.inventory = inventory;
+                this.location = location;
+                this.queuedAt = queuedAt;
+            }
+        }
+        static readonly List<Pending> pending = new List<Pending>();
 
         public static bool IsOn => TinkersRevivedPlugin.Cfg.RucksackEnabled && !steppedAside && Def != null && Def.itemIndex != ItemIndex.None;
 
@@ -68,6 +86,79 @@ namespace TinkersRevived
             catch (Exception e)
             {
                 TinkersRevivedPlugin.Log.LogWarning($"Scavenger's Rucksack: backpack drop not applied ({e.GetType().Name}: {e.Message})");
+            }
+            Run.onRunDestroyGlobal += run => pending.Clear();
+            try
+            {
+                fireEquipmentResult = AccessTools.FieldRefAccess<EquipmentSlot, EquipmentSlot.FireEquipmentResult>("fireEquipmentResult");
+            }
+            catch (Exception e)
+            {
+                TinkersRevivedPlugin.Log.LogWarning($"Scavenger's Rucksack: rummage not applied ({e.GetType().Name}: {e.Message})");
+                return;
+            }
+            EquipmentSlot.onServerEquipmentActivatedDetailed += OnEquipmentUsed;
+            RoR2Application.onFixedUpdate += ProcessPending;
+            TinkersRevivedPlugin.Log.LogInfo("Scavenger's Rucksack: rummage applied");
+        }
+
+        // Host. Runs inside EquipmentSlot.OnEquipmentExecuted, after the charge is spent: a throw here would skip the rest
+        // of the game's use, so nothing escapes. Only queues; switching sets here would move Bottled Chaos onto the new set.
+        static void OnEquipmentUsed(EquipmentSlot slot, EquipmentIndex index, in EquipmentLocation location)
+        {
+            try
+            {
+                if (!NetworkServer.active || !IsOn || slot == null) return;
+                var body = slot.characterBody;
+                var inventory = body != null ? body.inventory : null;
+                if (inventory == null) return;
+                bool notARealUse = fireEquipmentResult(slot).dontActivateOnEquipmentUseEffects; // the Totem of Sacrifice's first press
+                if (!RucksackRules.ShouldQueue(true, inventory.GetItemCountEffective(Def), notARealUse)) return;
+                pending.Add(new Pending(inventory, location, Time.fixedTime));
+            }
+            catch (Exception e) { ReportRuntimeOnce(ref reportedUseError, "use check", e); }
+        }
+
+        // Host, every fixed tick. A queued use whose equipment ran dry (or is gone) while still the active one moves the
+        // holder to the next set with a charged equipment, in the same slot. Nothing to switch to: it stays put.
+        static void ProcessPending()
+        {
+            if (pending.Count == 0) return;
+            try
+            {
+                if (!NetworkServer.active) { pending.Clear(); return; }
+                float now = Time.fixedTime;
+                for (int k = 0; k < pending.Count;)
+                {
+                    var entry = pending[k];
+                    if (!RucksackRules.IsDue(entry.queuedAt, now)) { k++; continue; }
+                    pending.RemoveAt(k);
+                    var inv = entry.inventory;
+                    if (inv == null) continue; // the holder is gone
+                    var state = inv.GetEquipment(in entry.location);
+                    var active = inv.activeEquipmentLocation;
+                    bool stillActive = active == entry.location;
+                    if (!RucksackRules.NeedsRummage(IsOn, inv.GetItemCountEffective(Def), stillActive,
+                        state.equipmentIndex == EquipmentIndex.None, state.charges)) continue;
+                    int sets = inv.accessibleEquipmentSetCount;
+                    var ready = new List<bool>(sets);
+                    for (uint s = 0; s < sets; s++)
+                    {
+                        var at = new EquipmentLocation { slot = entry.location.slot, set = s };
+                        var there = inv.GetEquipment(in at);
+                        ready.Add(there.equipmentIndex != EquipmentIndex.None && there.charges >= 1);
+                    }
+                    int next = RucksackRules.NextChargedSet((int)entry.location.set, ready);
+                    if (next < 0) continue;
+                    inv.SetActiveEquipmentSet((byte)next); // keeps the active slot
+                    if (TinkersRevivedPlugin.Cfg.DebugLog)
+                        TinkersRevivedPlugin.Log.LogInfo(RucksackRules.RummageLine(inv.gameObject.name, (int)entry.location.set, next, ready.Count));
+                }
+            }
+            catch (Exception e)
+            {
+                pending.Clear();
+                ReportRuntimeOnce(ref reportedRummageError, "rummage", e);
             }
         }
 

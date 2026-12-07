@@ -81,6 +81,28 @@ namespace ReviveTest
             foreach (var name in new[] { "RollItem", "currentPickup" })
                 Check($"RucksackItem.Hook looks up \"{name}\" by name", hook != null && HasString(hook, name));
 
+            // The Rummage (Task 5)
+            bool CallsOn(string method, string callee, string declaringType) => CodeOf(rucksackItem, method)
+                .Any(i => CalledName(i) == callee && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == declaringType);
+            var onUsed = rucksackItem?.Methods.FirstOrDefault(m => m.Name == "OnEquipmentUsed");
+            Check("RucksackItem.OnEquipmentUsed exists", onUsed != null);
+            Check("RucksackItem.OnEquipmentUsed catches its own errors", onUsed?.Body.HasExceptionHandlers == true);
+            Check("Review Focus 5: RucksackItem.OnEquipmentUsed checks NetworkServer.active", CodeOf(rucksackItem, "OnEquipmentUsed").Any(IsServerCheck));
+            Check("Review Focus 1: RucksackItem.OnEquipmentUsed never switches sets inside the game's use", onUsed != null
+                && !CodeOf(rucksackItem, "OnEquipmentUsed").Any(i => CalledName(i) == "SetActiveEquipmentSet" || CalledName(i) == "TrySetActiveEquipmentLocation"));
+            var process = rucksackItem?.Methods.FirstOrDefault(m => m.Name == "ProcessPending");
+            Check("RucksackItem.ProcessPending exists", process != null);
+            Check("RucksackItem.ProcessPending catches its own errors", process?.Body.HasExceptionHandlers == true);
+            Check("Review Focus 5: RucksackItem.ProcessPending checks NetworkServer.active", CodeOf(rucksackItem, "ProcessPending").Any(IsServerCheck));
+            foreach (var rule in new[] { "IsDue", "NeedsRummage", "NextChargedSet" })
+                Check($"RucksackItem.ProcessPending calls RucksackRules.{rule}", CallsOn("ProcessPending", rule, "TinkersRevived.RucksackRules"));
+            Check("RucksackItem.ProcessPending calls Inventory.SetActiveEquipmentSet", CallsOn("ProcessPending", "SetActiveEquipmentSet", "RoR2.Inventory"));
+            Check("RucksackItem.ProcessPending reads Inventory.activeEquipmentLocation", CallsOn("ProcessPending", "get_activeEquipmentLocation", "RoR2.Inventory"));
+            Check("Review Focus 2: RucksackItem.ProcessPending never calls TrySetActiveEquipmentLocation (it would move the active slot)", process != null
+                && !CodeOf(rucksackItem, "ProcessPending").Any(i => CalledName(i) == "TrySetActiveEquipmentLocation"));
+            Check("RucksackItem never gives or takes items", rucksackItem != null && !AllMethods(rucksackItem).Where(m => m.HasBody)
+                .SelectMany(m => m.Body.Instructions).Any(i => CalledName(i)?.StartsWith("GiveItem") == true || CalledName(i)?.StartsWith("RemoveItem") == true));
+
             // ---------- game facts (RoR2.dll) ----------
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
             var itemTag = FindType(RoR2Dll, "RoR2.ItemTag");
@@ -118,6 +140,43 @@ namespace ReviveTest
             Check("PickupCatalog.FindPickupIndex(ItemIndex) is public static", FindType(RoR2Dll, "RoR2.PickupCatalog")?.Methods.Any(m => m.Name == "FindPickupIndex"
                 && m.IsPublic && m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.ItemIndex") == true);
             Check("Run.treasureRng is a public instance field", run?.Fields.Any(f => f.Name == "treasureRng" && f.IsPublic && !f.IsStatic) == true);
+
+            // The Rummage (Task 5)
+            var slot = FindType(RoR2Dll, "RoR2.EquipmentSlot");
+            var executed = slot?.Methods.FirstOrDefault(m => m.Name == "OnEquipmentExecuted" && m.Parameters.Count == 2
+                && TypeName(m.Parameters[0].ParameterType) == "RoR2.EquipmentLocation&" && m.Parameters[1].ParameterType.FullName == "RoR2.EquipmentIndex")?.Body.Instructions.ToList();
+            int deduct = executed?.FindIndex(i => CalledName(i) == "DeductEquipmentCharges" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.Inventory") ?? -1;
+            int fired = executed?.FindIndex(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "onServerEquipmentActivatedDetailed") ?? -1;
+            int chaos = executed?.FindIndex(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "RandomEquipmentTrigger"
+                && (i.Operand as Cecil.FieldReference)?.DeclaringType.FullName == "RoR2.DLC1Content/Items") ?? -1;
+            Check("Review Focus 1: OnEquipmentExecuted spends the charge, fires the detailed event, then reads Bottled Chaos (so the rummage waits a tick)",
+                deduct >= 0 && fired > deduct && chaos > fired);
+            Check("RoR2Application.onFixedUpdate is a public static event of Action", FindType(RoR2Dll, "RoR2.RoR2Application")?.Events.Any(e =>
+                e.Name == "onFixedUpdate" && e.AddMethod.IsStatic && e.AddMethod.IsPublic && e.EventType.FullName == "System.Action") == true);
+            Check("Run.onRunDestroyGlobal is a public static event of Action<Run>", run?.Events.Any(e =>
+                e.Name == "onRunDestroyGlobal" && e.AddMethod.IsStatic && e.AddMethod.IsPublic && e.EventType.FullName == "System.Action`1<RoR2.Run>") == true);
+            var setActive = inventory?.Methods.FirstOrDefault(m => m.Name == "SetActiveEquipmentSet" && m.IsPublic && m.Parameters.Count == 1
+                && m.Parameters[0].ParameterType.FullName == "System.Byte")?.Body.Instructions.ToList();
+            int readsActive = setActive?.FindIndex(i => CalledName(i) == "get_activeEquipmentLocation") ?? -1;
+            int trySet = setActive?.FindIndex(i => CalledName(i) == "TrySetActiveEquipmentLocation") ?? -1;
+            Check("Review Focus 2: Inventory.SetActiveEquipmentSet(byte) is public and keeps the active slot (reads activeEquipmentLocation, then TrySetActiveEquipmentLocation)",
+                readsActive >= 0 && trySet > readsActive);
+            Check("Inventory.activeEquipmentLocation is an EquipmentLocation", inventory?.Properties.Any(p => p.Name == "activeEquipmentLocation"
+                && p.PropertyType.FullName == "RoR2.EquipmentLocation") == true);
+            Check("Inventory.accessibleEquipmentSetCount is a byte", inventory?.Properties.Any(p => p.Name == "accessibleEquipmentSetCount"
+                && p.PropertyType.FullName == "System.Byte") == true);
+            Check("Inventory.GetEquipment(in EquipmentLocation) returns an EquipmentState", inventory?.Methods.Any(m => m.Name == "GetEquipment" && m.Parameters.Count == 1
+                && TypeName(m.Parameters[0].ParameterType) == "RoR2.EquipmentLocation&" && m.ReturnType.FullName == "RoR2.EquipmentState") == true);
+            var location = FindType(RoR2Dll, "RoR2.EquipmentLocation");
+            var slotField = location?.Fields.FirstOrDefault(f => f.Name == "slot" && f.IsPublic && !f.IsStatic);
+            var setField = location?.Fields.FirstOrDefault(f => f.Name == "set" && f.IsPublic && !f.IsStatic);
+            Check("EquipmentLocation has public slot and set fields of the same integer type", slotField != null && setField != null
+                && slotField.FieldType.FullName == setField.FieldType.FullName
+                && new[] { "System.Byte", "System.UInt16", "System.UInt32", "System.Int32" }.Contains(slotField.FieldType.FullName));
+            Check("EquipmentLocation has op_Equality", location?.Methods.Any(m => m.Name == "op_Equality" && m.IsStatic) == true);
+            var state = FindType(RoR2Dll, "RoR2.EquipmentState");
+            Check("EquipmentState.equipmentIndex is an EquipmentIndex", state?.Fields.Any(f => f.Name == "equipmentIndex" && f.FieldType.FullName == "RoR2.EquipmentIndex") == true);
+            Check("EquipmentState.charges is a byte", state?.Fields.Any(f => f.Name == "charges" && f.FieldType.FullName == "System.Byte") == true);
         }
 
         // The int an ldc.i4 instruction pushes, or null for anything else.
