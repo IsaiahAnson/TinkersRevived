@@ -2,6 +2,25 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## Round 3 (planned): unfinished item parts, 0.2.3
+
+Not run yet. Default profile, hosting, CompatShield off, after `dist\install.log` shows `RESULT ok` for 0.2.3.
+
+1. **Start lines.** The `Settings:` line ends with `GoFasterRexLaunch=True, DefibHealSources=True, ClawPurchaseEvent=True`. At the first run start: `Go-Faster REX launch: Go-Faster Stripes grows REX's launch speed ...`, `Defib heal sources: 4 heal source(s) now roll Defibrillator's crit ...` and `Claw purchase event: a chest bought with Lemurian's Claw runs the game's global purchase event ...`. None says "not applied" or "left as it was".
+2. **Go-Faster Stripes on REX (#23).** As REX, jump and use DIRECTIVE: Disperse in the air, then `give_item TKSATGoFaster 1` and do it again. REX should fly about 4 times as high (it was about 2 times on 6.0.1). From the ground nothing changes. Bramble Volley the same, if it's equipped.
+3. **Defibrillator (#24).** `give_item TKSATDefib 1` and `give_item CritGlasses 10` (100% crit), then `give_equip VendingMachine` (Remote Caffeinator) and use it. The sodas' heals should show as crits; on 6.0.1 they never did. Optional: a boss fight with the Nameless health bar, or a drone that heals with its command nova.
+4. **Lemurian's Claw (#25).** `give_equip TKSATMonkeysPaw` and use it on a chest. The chest opens as before. No mod in our pack listens to the global purchase event right now (Starstorm 2's only listener is beta content, which is off), so this step only checks that nothing breaks.
+5. **Errors.** No `Defib heal sources: ... threw` or `Claw purchase event: ... threw` line, and no new errors with `DefibHealSources`, `ClawPurchaseEvent` or `GoFasterRexLaunch` in the stack.
+
+Report: how high REX went in step 2, whether the soda heals crit, and anything in steps 1 and 5. Results go on #23, #24 and #25.
+
+## 2026-12-06: offline checks for 0.2.3 (no game)
+
+`tools\run_tests.ps1`: **422 pass, 0 fail, 0 skip**. 0.2.3 adds three parts the author left unfinished (#23, #24, #25), each patched at the first run start:
+
+- `gaps` (71, new mode): first, on stand-ins shaped like 6.0.1 and game 1.5.1, each problem as it is unpatched: one Go-Faster stack gives 1.41 times REX's launch speed; the nova, minion and Nameless heals roll with the body that was hit and both sodas with no body; the Claw's purchase skips the global event. Nothing is patched before the first run start, and a second run start doesn't patch again. Go-Faster: 2 times the speed at one stack, 4 at three, Bramble Volley's own fraction, the ground distance stays 0, no stacks leave it alone; a hook that doesn't store the ground distance, multiplies by a constant or uses two locals doesn't fit. Defib: each of the four sources heals with its own body and the body before it is back on top afterwards; both sodas from one purchase heal with the buyer and a soda no purchase sent pushes nothing. A heal that throws still pops (the error still reaches the game), a hook inside that pushed and didn't pop is popped with ours, a stack cleared during the heal is left alone, and no body or no Defib instance pushes nothing. Claw: the global event runs once, between the chest's events and the opening, with the same cost context and results; a throwing listener is logged once and the others run; with no listeners nothing changes; four misfit shapes are refused, including one that already raises the event. Against the real DLLs (Cecil): the REX hook stores each distance once as distance x boost from one local and is still subscribed; `FireSonicBoom.OnEnter` reads each distance once and turns it into a speed with `CalculateInitialYSpeedForHeight`, a square root; Defib's stack, instance and hooks (it hooks `UpdateLastHitTime`, where the potion heal runs, and none of the four sources); each source's member and `HealFraction` call; `OrbManager.AddOrb` starts the soda inside the purchase; all 15 game `HealFraction` callers are the sorted list; the Claw invokes the chest event once and never the global one; a normal purchase runs the global event right after the chest's with the same two locals; the game itself has no listener.
+- `settings` (8): five sections, 13 settings. `loadpath` (6, +1): the three new `Apply` steps are on the load path without touching Unity, and their prefixes, transpilers and event raise aren't on it.
+
 ## 2026-12-06: offline checks for 0.2.2 (no game)
 
 `tools\run_tests.ps1`: **350 pass, 0 fail, 0 skip**. 0.2.2 adds Timelost Rum's melee copies (#21) and the skip for an IL hook that fails as it applies:
