@@ -34,6 +34,8 @@ namespace TinkersRevived
             Reconfiguration.Hook();
             MimicItem.Register();
             MimicItem.Hook();
+            RucksackItem.Register();
+            RucksackItem.Hook();
         }
     }
 }

@@ -53,6 +53,50 @@ namespace ReviveTest
             Check("Description names the extra set per stack", RucksackRules.Description.Contains("+1") && RucksackRules.Description.Contains("per stack"));
             Check("DropLine", RucksackRules.DropLine == "Rucksack: a Scavenger backpack drop became a Scavenger's Rucksack");
             Check("RummageLine counts sets from 1", RucksackRules.RummageLine("CommandoMaster(Clone)", 0, 2, 3) == "Rucksack: CommandoMaster(Clone) switched from set 1 to set 3 of 3");
+
+            // ---------- the item: step aside, the built plugin ----------
+            Check("StepAside.OriginalRucksackName is TKSATExtraEquipment", StepAside.OriginalRucksackName == "TKSATExtraEquipment");
+            var rucksackItem = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.RucksackItem") : null;
+            Check("built plugin has TinkersRevived.RucksackItem", rucksackItem != null);
+            foreach (var name in new[] { "OnCatalogReady", "OnRuleBook" })
+                Check($"RucksackItem.{name} catches its own errors", rucksackItem?.Methods.FirstOrDefault(m => m.Name == name)?.Body.HasExceptionHandlers == true);
+            Check("RucksackItem.OnRuleBook calls ItemMask.Remove", CodeOf(rucksackItem, "OnRuleBook")
+                .Any(i => CalledName(i) == "Remove" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ItemMask"));
+            var extraSlots = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.ExtraSlots") : null;
+            Check("ExtraSlots.Count adds the Rucksack through RucksackRules.ExtraSets", CodeOf(extraSlots, "Count")
+                .Any(i => CalledName(i) == "ExtraSets" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "RucksackRules"));
+            Check("ExtraSlots.Count reads RucksackItem.IsOn", CodeOf(extraSlots, "Count")
+                .Any(i => CalledName(i) == "get_IsOn" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "RucksackItem"));
+
+            // ---------- game facts (RoR2.dll) ----------
+            if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
+            var itemTag = FindType(RoR2Dll, "RoR2.ItemTag");
+            foreach (var tag in new[] { "Utility", "EquipmentRelated", "WorldUnique" })
+                Check("ItemTag has " + tag, ConstOf(itemTag, tag) is int);
+            var run = FindType(RoR2Dll, "RoR2.Run");
+            var buildDrops = run?.Methods.FirstOrDefault(m => m.Name == "BuildDropTable")?.Body.Instructions.ToList();
+            Check("Run.BuildDropTable loads ItemTag.WorldUnique, then calls ItemDef.DoesNotContainTag (WorldUnique stays out of drop lists)",
+                ConstOf(itemTag, "WorldUnique") is int worldUnique && buildDrops != null && buildDrops.Select((ins, k) => (ins, k)).Any(p =>
+                    LdcValue(p.ins) == worldUnique && buildDrops.Skip(p.k + 1).Take(2).Any(n => CalledName(n) == "DoesNotContainTag"
+                        && (n.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ItemDef")));
+            var inventory = FindType(RoR2Dll, "RoR2.Inventory");
+            Check("Inventory.MyFixedUpdate calls RefreshInventoryStateServer (set counts follow item changes within a tick)",
+                inventory?.Methods.FirstOrDefault(m => m.Name == "MyFixedUpdate")?.Body.Instructions.Any(i => CalledName(i) == "RefreshInventoryStateServer") == true);
+            Check("Inventory.RefreshInventoryStateServer calls RecalculateEquipmentSetsServer",
+                inventory?.Methods.FirstOrDefault(m => m.Name == "RefreshInventoryStateServer")?.Body.Instructions.Any(i => CalledName(i) == "RecalculateEquipmentSetsServer") == true);
+        }
+
+        // The int an ldc.i4 instruction pushes, or null for anything else.
+        static int? LdcValue(Cil.Instruction i)
+        {
+            var op = i.OpCode;
+            if (op == Cil.OpCodes.Ldc_I4) return (int)i.Operand;
+            if (op == Cil.OpCodes.Ldc_I4_S) return (sbyte)i.Operand;
+            if (op == Cil.OpCodes.Ldc_I4_M1) return -1;
+            var small = new[] { Cil.OpCodes.Ldc_I4_0, Cil.OpCodes.Ldc_I4_1, Cil.OpCodes.Ldc_I4_2, Cil.OpCodes.Ldc_I4_3, Cil.OpCodes.Ldc_I4_4,
+                Cil.OpCodes.Ldc_I4_5, Cil.OpCodes.Ldc_I4_6, Cil.OpCodes.Ldc_I4_7, Cil.OpCodes.Ldc_I4_8 };
+            int at = Array.IndexOf(small, op);
+            return at >= 0 ? at : (int?)null;
         }
     }
 }
