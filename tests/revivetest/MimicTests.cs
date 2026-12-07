@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TinkersRevived;
+using Cecil = Mono.Cecil;
+using Cil = Mono.Cecil.Cil;
 
 namespace ReviveTest
 {
@@ -79,6 +81,42 @@ namespace ReviveTest
             Check("Description shows the reshuffle time", MimicRules.Description(15f).Contains("15 s") && MimicRules.Description(7.5f).Contains("7.5 s"));
             Check("ReshuffleLine", MimicRules.ReshuffleLine("CommandoMaster(Clone)", 3, 2) == "Mimic: CommandoMaster(Clone) now copies 3 item(s), 2 change(s)");
 
+            // ---------- the item: step aside, TinkersSatchel's naming, the built plugin ----------
+            Check("StepAside.OriginalMimicName is TKSATMimic", StepAside.OriginalMimicName == "TKSATMimic");
+            var tks = TinkersDll();
+            if (tks == null) Skip("TinkersSatchel not installed in " + Plugins);
+            else
+            {
+                var methods = Read(tks).MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).ToList();
+                Check("TinkersSatchel stores \"TKSAT\" into shortIdentifier", methods.Any(m =>
+                {
+                    var code = m.Body.Instructions;
+                    for (int i = 0; i < code.Count; i++)
+                        if (code[i].OpCode == Cil.OpCodes.Ldstr && code[i].Operand as string == "TKSAT"
+                            && code.Skip(i + 1).Take(2).Any(n => Stores(n, "shortIdentifier"))) return true;
+                    return false;
+                }));
+                var item = FindType(tks, "ThinkInvisible.TinkersSatchel.Item");
+                Check("Item names its ItemDef shortIdentifier + class name (reads shortIdentifier, String.Concat, then Object.set_name)", item?.Methods.Any(m =>
+                {
+                    if (!m.HasBody) return false;
+                    var code = m.Body.Instructions.ToList();
+                    int read = code.FindIndex(i => (i.OpCode == Cil.OpCodes.Ldfld || i.OpCode == Cil.OpCodes.Ldsfld)
+                        && (i.Operand as Cecil.FieldReference)?.Name == "shortIdentifier");
+                    int concat = read < 0 ? -1 : code.FindIndex(read, i => CalledName(i) == "Concat"
+                        && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "System.String");
+                    int setName = concat < 0 ? -1 : code.FindIndex(concat, i => CalledName(i) == "set_name"
+                        && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "UnityEngine.Object");
+                    return setName > concat && concat > read && read >= 0;
+                }) == true);
+            }
+            var mimicItem = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.MimicItem") : null;
+            Check("built plugin has TinkersRevived.MimicItem", mimicItem != null);
+            foreach (var name in new[] { "OnCatalogReady", "OnRuleBook", "OnAnyInventoryChanged" })
+                Check($"MimicItem.{name} catches its own errors", mimicItem?.Methods.FirstOrDefault(m => m.Name == name)?.Body.HasExceptionHandlers == true);
+            Check("MimicItem.OnRuleBook calls ItemMask.Remove", mimicItem?.Methods.FirstOrDefault(m => m.Name == "OnRuleBook")?.Body.Instructions
+                .Any(i => CalledName(i) == "Remove" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ItemMask") == true);
+
             // ---------- game facts (RoR2.dll) ----------
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
             var tier = FindType(RoR2Dll, "RoR2.ItemTier");
@@ -100,6 +138,34 @@ namespace ReviveTest
             var tag = FindType(RoR2Dll, "RoR2.ItemTag");
             foreach (var name in new[] { "Utility", "Scrap", "PriorityScrap", "CannotCopy" })
                 Check("ItemTag." + name + " exists", tag?.Fields.Any(f => f.Name == name && f.HasConstant) == true);
+
+            // Keeping Mimic out of drops when it's off (host only): Run.availableItems, trimmed in onServerRunSetRuleBookGlobal,
+            // before the drop tables are built from it.
+            var run = FindType(RoR2Dll, "RoR2.Run");
+            Check("Run.onServerRunSetRuleBookGlobal is a static event of Action<Run, RuleBook>", run?.Events.Any(e => e.Name == "onServerRunSetRuleBookGlobal"
+                && e.AddMethod.IsStatic && e.EventType.FullName == "System.Action`2<RoR2.Run,RoR2.RuleBook>") == true);
+            Check("Run.availableItems is a public ItemMask field", run?.Fields.Any(f => f.Name == "availableItems" && f.IsPublic
+                && f.FieldType.FullName == "RoR2.ItemMask") == true);
+            var updated = run?.Methods.FirstOrDefault(m => m.Name == "OnRuleBookUpdated" && m.HasBody)?.Body.Instructions.ToList();
+            int mask = updated?.FindIndex(i => CalledName(i) == "GenerateItemMask") ?? -1;
+            int fire = updated?.FindIndex(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "onServerRunSetRuleBookGlobal") ?? -1;
+            int active = updated?.FindIndex(i => CalledName(i) == "get_active" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "NetworkServer") ?? -1;
+            Check("Review Focus 5: Run.OnRuleBookUpdated builds availableItems, then fires onServerRunSetRuleBookGlobal only after NetworkServer.active",
+                mask >= 0 && fire > mask && active >= 0 && active < fire);
+            var runStart = run?.Methods.FirstOrDefault(m => m.Name == "Start" && m.HasBody)?.Body.Instructions.ToList();
+            int ruleBook = runStart?.FindIndex(i => CalledName(i) == "OnRuleBookUpdated") ?? -1;
+            int dropTable = runStart?.FindIndex(i => CalledName(i) == "BuildDropTable") ?? -1;
+            Check("Run.Start calls OnRuleBookUpdated before BuildDropTable", ruleBook >= 0 && dropTable > ruleBook);
+            Check("Run.BuildDropTable reads availableItems", run?.Methods.FirstOrDefault(m => m.Name == "BuildDropTable" && m.HasBody)?.Body.Instructions
+                .Any(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "availableItems") == true);
+            Check("ItemMask.Remove(ItemIndex) is a public instance method", FindType(RoR2Dll, "RoR2.ItemMask")?.Methods.Any(m => m.Name == "Remove"
+                && m.IsPublic && !m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.ItemIndex") == true);
+            var catalog = FindType(RoR2Dll, "RoR2.ItemCatalog");
+            Check("ItemCatalog.FindItemIndex(string) is public static", catalog?.Methods.Any(m => m.Name == "FindItemIndex" && m.IsPublic && m.IsStatic
+                && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "System.String") == true);
+            Check("ItemCatalog.availability is a public static field", catalog?.Fields.Any(f => f.Name == "availability" && f.IsPublic && f.IsStatic) == true);
+            foreach (var (field, type) in new[] { ("pickupModelPrefab", "UnityEngine.GameObject"), ("pickupIconSprite", "UnityEngine.Sprite") })
+                Check($"ItemDef.{field} is a public {type} field", itemDef?.Fields.Any(f => f.Name == field && f.IsPublic && f.FieldType.FullName == type) == true);
         }
     }
 }

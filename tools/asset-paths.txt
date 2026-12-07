@@ -15,3 +15,4 @@ Assets/TinkersSatchel/Textures/BodyIcons/ItemDroneIcon.png
 key RoR2/Base/EquipmentBarrel/iscEquipmentBarrel.asset
 key RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset
 key RoR2/Base/Common/MiscIcons/texMysteryIcon.png
+key RoR2/Base/Mystery/PickupMystery.prefab

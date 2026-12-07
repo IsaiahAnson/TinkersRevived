@@ -32,6 +32,8 @@ namespace TinkersRevived
             ExtraSlots.Hook();
             Reconfiguration.Register();
             Reconfiguration.Hook();
+            MimicItem.Register();
+            MimicItem.Hook();
         }
     }
 }

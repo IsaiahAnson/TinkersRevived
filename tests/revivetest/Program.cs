@@ -266,8 +266,10 @@ namespace ReviveTest
             var keys = lines.Where(l => l.StartsWith("key ")).Select(l => l.Substring(4).Trim()).ToList();
             Check("AssetPaths.All matches the bundle lines of tools\\asset-paths.txt",
                 bundlePaths.Count == AssetPaths.All.Length && new HashSet<string>(AssetPaths.All).SetEquals(bundlePaths));
-            Check("the three Addressables keys match the key lines of tools\\asset-paths.txt",
-                keys.Count == 3 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon }.SetEquals(keys));
+            Check("the four Addressables keys match the key lines of tools\\asset-paths.txt",
+                keys.Count == 4 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon,
+                    AssetPaths.PlaceholderModel }.SetEquals(keys));
+            Check("PlaceholderModel is the game's mystery pickup model", AssetPaths.PlaceholderModel == "RoR2/Base/Mystery/PickupMystery.prefab");
         }
 
         // ---------- slots: the hidden extra-slot item's count, and the IL edit that adds it ----------
