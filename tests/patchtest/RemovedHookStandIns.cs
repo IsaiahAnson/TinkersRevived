@@ -4,7 +4,54 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using MonoMod.Cil;
 using RoR2;
+
+namespace RoR2
+{
+    public class DamageInfo { public float damage; }
+
+    /// <summary>Game 1.5.1's shape: PerformDamage hands the hits to PerformDamageServer, which deals the damage (one
+    /// TakeDamage call per hit, then the on-hit events).</summary>
+    public static class OverlapAttack
+    {
+        public static int OnHits;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void PerformDamage(float damage, List<HealthComponent> hitList) => PerformDamageServer(damage, hitList);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void PerformDamageServer(float damage, List<HealthComponent> hitList)
+        {
+            for (int i = 0; i < hitList.Count; i++)
+            {
+                var healthComponent = hitList[i];
+                if (healthComponent == null) continue;
+                var damageInfo = new DamageInfo { damage = damage };
+                healthComponent.TakeDamage(damageInfo);
+                OnHits++;
+            }
+        }
+
+        public static void Hit(float damage, params HealthComponent[] hits) => PerformDamage(damage, new List<HealthComponent>(hits));
+    }
+}
+
+namespace PatchTest
+{
+    /// <summary>A PerformDamageServer Timelost Rum's melee step doesn't fit: two TakeDamage calls.</summary>
+    public static class OverlapTwoHits
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void PerformDamageServer(HealthComponent victim, DamageInfo damageInfo)
+        {
+            victim.TakeDamage(damageInfo);
+            victim.TakeDamage(damageInfo);
+        }
+
+        public static void Hit(HealthComponent victim) => PerformDamageServer(victim, new DamageInfo { damage = 1f });
+    }
+}
 
 namespace EntityStates
 {
@@ -74,7 +121,25 @@ namespace ThinkInvisible.TinkersSatchel
         void FireCustomProjectiles(CharacterBody body, float damage, ProcChainMask mask) => Fires.Add($"damage={damage} ignoreStack={ignoreStack}");
     }
 
-    public class TimelostRum { public int ignoreStack; }
+    /// <summary>Like TinkersSatchel's: its IL hook on OverlapAttack.PerformDamage puts a step (a lambda on this class, which
+    /// RemovedHooks finds through the ldftn) before each melee hit's TakeDamage. The step queues a copy unless ignoreStack is up.</summary>
+    public class TimelostRum
+    {
+        public int ignoreStack;
+        public static bool ThrowNext;
+        public readonly List<(HealthComponent victim, DamageInfo damageInfo, int takenBefore)> Queued = new List<(HealthComponent, DamageInfo, int)>();
+
+        void OverlapAttack_PerformDamage(ILContext il)
+        {
+            Func<HealthComponent, DamageInfo, DamageInfo> step = (victim, di) =>
+            {
+                if (ThrowNext) { ThrowNext = false; throw new InvalidOperationException("stand-in failure in the melee step"); }
+                if (ignoreStack == 0) Queued.Add((victim, di, victim.Taken.Count));
+                return di;
+            };
+            GC.KeepAlive(step);
+        }
+    }
 
     public class ProjectileExplodeOnDeath { }
 
@@ -101,6 +166,18 @@ namespace PatchTest.Hooks
         public static int Count => OnThing?.GetInvocationList().Length ?? 0;
         public static int StaticCount => OnStatic?.GetInvocationList().Length ?? 0;
         public static void Raise(int x) => OnThing?.Invoke(x);
+    }
+
+    /// <summary>Plays IL.* hooks: one whose handler no longer fits the game (a refit), and one that fails as it applies.</summary>
+    public static class ILHooks
+    {
+        public static event ILContext.Manipulator Melee;
+        public static int MeleeCount => Melee?.GetInvocationList().Length ?? 0;
+        public static event ILContext.Manipulator Broken
+        {
+            add => throw new InvalidOperationException("ILHook failed to apply and was disabled.");
+            remove { }
+        }
     }
 
     /// <summary>Plays an MMHOOK class game 1.5.x removed: the rebuild checks hide it from ItemRebuild.FindType.</summary>
@@ -164,6 +241,31 @@ namespace ThinkInvisible.TinkersSatchel
     {
         public override void Install() => GoneHooks.OnGone += Other;
         void Other(int x) { }
+    }
+
+    /// <summary>Like Timelost Rum's Install on game 1.5.1: a removed hook, an IL hook that still exists but no longer fits (a
+    /// refit), one that fails as it applies, then a live hook. Its Uninstall leaves the refit IL hook in, like Rum's.</summary>
+    public sealed class RumLike : Module
+    {
+        public readonly List<int> Seen = new List<int>();
+        public override void Install()
+        {
+            base.Install();
+            GoneHooks.OnGone += Gone;
+            ILHooks.Melee += Melee_IL;
+            ILHooks.Broken += Broken_IL;
+            LiveHooks.OnThing += After;
+        }
+        public override void Uninstall()
+        {
+            base.Uninstall();
+            GoneHooks.OnGone -= Gone;
+            LiveHooks.OnThing -= After;
+        }
+        void Gone(int x) { }
+        void Melee_IL(ILContext il) { }
+        void Broken_IL(ILContext il) { }
+        void After(int x) => Seen.Add(x);
     }
 
     /// <summary>Only live hooks: not rebuilt, its own Install runs.</summary>

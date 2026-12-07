@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 (not published)
+
+- Timelost Rum's melee copies: game 1.5.1 moved melee damage from `OverlapAttack.PerformDamage` to `PerformDamageServer`, so the IL hook that queues the copies no longer fits, and Timelost Rum's setup stopped there with its 14 later hooks left out (#21). That setup now runs to the end, and TinkersSatchel's own melee step runs in `PerformDamageServer`, right before each hit's damage, where the hook placed it. Host only, as before. If that method isn't the expected shape, one line says melee hits don't get Rum copies and the rest of the item still loads.
+- An IL hook in a rebuilt item setup that fails as it applies is skipped and logged once; the item's later hooks still go in.
+
 ## 0.2.1 (not published)
 
 - Wrangler's replacement now speeds up the skill recharge of the turrets and drones it reaches: x1.4 at one stack, +0.4 per extra stack, like its attack speed bonus. TinkersSatchel 6.0.1 multiplied recharge by 0.4 at one stack, which slowed it. Off with `WranglerRechargeBoost = false` (new setting, on by default).

@@ -27,7 +27,14 @@ namespace RoR2
         public void BuildDropTable() { DropTables++; }
     }
 
-    public class HealthComponent { public bool alive { get; set; } = true; }
+    public class HealthComponent
+    {
+        public bool alive { get; set; } = true;
+        /// <summary>Each DamageInfo TakeDamage got, in order (the Timelost Rum melee checks).</summary>
+        public readonly List<DamageInfo> Taken = new List<DamageInfo>();
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void TakeDamage(DamageInfo damageInfo) => Taken.Add(damageInfo);
+    }
     public class Inventory { }
 
     public class CharacterBody
