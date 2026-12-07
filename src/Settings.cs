@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using BepInEx.Configuration;
 
@@ -13,12 +15,15 @@ namespace TinkersSatchelUnofficialPatch
     {
         public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
         public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks",
-            Gaps = "5. Unfinished item parts";
+            Gaps = "5. Unfinished item parts", GoFaster = "6. Go Faster";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
-            BrokenDroneEffects = true;
+            BrokenDroneEffects = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false;
+
+        /// <summary>The Go Faster numbers, by key (see Numbers).</summary>
+        public readonly Dictionary<string, float> Fracs = Numbers.ToDictionary(n => n.key, n => n.value);
 
         public static Settings Defaults() => new Settings();
 
@@ -70,6 +75,37 @@ namespace TinkersSatchelUnofficialPatch
             (Gaps, "BrokenDroneEffects", true,
                 "Broken Bulwark Drone: TinkersSatchel's broken drone has no smoke or sparks. On: it gets a copy of the game's own broken-drone " +
                 "smoke and sparks, taken from the broken Gunner Drone. Visuals only. Every PC: each PC spawns its own copy of the drone."),
+            (GoFaster, "GoFasterHuntressBlink", true,
+                "Go-Faster Stripes on Huntress: TinkersSatchel looks up Blink and Phase Blink by names game 1.5.x no longer uses, so both got " +
+                "their own Go-Faster boost and the generic speed buff on top. On: both count as handled, so they get only their own boost. " +
+                "Matters on the host, where the generic buff is given."),
+            (GoFaster, "GoFasterSurvivorBoosts", true,
+                "Go-Faster Stripes on Railgunner, Void Fiend, Seeker, CHEF, False Son, Drifter and Operator: TinkersSatchel gives their utility " +
+                "skills only its generic speed buff. On: each listed skill moves its user further or faster by 1 + BuffFrac x its number below x " +
+                "stacks, and no longer gets the generic buff. Movement only: no extra damage or push on enemies. Every PC: each player's skill " +
+                "moves them on their own PC; Railgunner's push and fall-damage protection come from the host."),
+            (GoFaster, "GoFasterIceWallLaunchPad", false,
+                "Go-Faster Stripes on Artificer: instead of teleporting her onto her Ice Wall, each pillar becomes a launch pad while it lasts. " +
+                "Any player who runs into it is thrown up and forward along their heading (25 m/s up and 15 m/s forward at one stack), with air " +
+                "control and no fall damage, at most once every 0.75 s. Enemies aren't launched. Only walls whose Artificer holds Go-Faster " +
+                "Stripes get pads. Off by default: the teleport stays. Every PC: each PC launches its own player; the host gives the fall-damage protection."),
+        };
+
+        /// <summary>The Go Faster numbers: section, key, default, description. Each is a frac in 1 + BuffFrac x frac x stacks.</summary>
+        public static readonly (string section, string key, float value, string description)[] Numbers =
+        {
+            (GoFaster, "RailgunnerConcussionFrac", 0.5f, "Railgunner's Concussion Device: how much her own push from the mine grows per stack. Host."),
+            (GoFaster, "VoidFiendTrespassFrac", 0.5f, "Void Fiend's Trespass (both forms): how much the blink speed grows per stack, same duration, so it goes further. Every PC."),
+            (GoFaster, "SeekerSojournFrac", 0.35f, "Seeker's Sojourn: how much the vehicle's speed grows per stack. Every PC."),
+            (GoFaster, "SeekerReprieveFrac", 0.35f, "Seeker's Reprieve: how much the vehicle's speed grows per stack. Every PC."),
+            (GoFaster, "ChefRollFrac", 0.5f, "CHEF's Roll (all three states): how much the roll speed grows per stack. Every PC."),
+            (GoFaster, "ChefOilSpillFrac", 0.5f, "CHEF's Oil Spill: how much the bounce distance grows per stack, same height. Every PC."),
+            (GoFaster, "FalseSonStepFrac", 0.5f, "False Son's Step of the Brothers: how much the dash distance grows per stack. Every PC."),
+            (GoFaster, "FalseSonMeridiansWillFrac", 0.25f, "False Son's Meridian's Will: how much the teleport range grows per stack. Every PC."),
+            (GoFaster, "DrifterRepossessFrac", 0.5f, "Drifter's Repossess: how much the leap distance grows per stack. Every PC."),
+            (GoFaster, "DrifterTornadoSlamFrac", 0.5f, "Drifter's Tornado Slam: how much the spin travel grows per stack. Every PC."),
+            (GoFaster, "OperatorAscentFrac", 0.5f, "Operator's Ascent Protocol (and its repeat): how much the leap and sideways glide grow per stack. Every PC."),
+            (GoFaster, "IceWallLaunchFrac", 0.5f, "Ice Wall launch pad: how much the launch grows per stack after the first (capped at double). Only with GoFasterIceWallLaunchPad. Every PC."),
         };
 
         public static Settings Load(string path)
@@ -91,6 +127,12 @@ namespace TinkersSatchelUnofficialPatch
             s.DefibHealSources = values["DefibHealSources"];
             s.ClawPurchaseEvent = values["ClawPurchaseEvent"];
             s.BrokenDroneEffects = values["BrokenDroneEffects"];
+            s.GoFasterHuntressBlink = values["GoFasterHuntressBlink"];
+            s.GoFasterSurvivorBoosts = values["GoFasterSurvivorBoosts"];
+            s.GoFasterIceWallLaunchPad = values["GoFasterIceWallLaunchPad"];
+            foreach (var n in Numbers)
+                s.Fracs[n.key] = Math.Max(0f, file.Bind(n.section, n.key, n.value,
+                    new ConfigDescription(n.description, new AcceptableValueRange<float>(0f, 10f))).Value);
             return s;
         }
 
@@ -100,9 +142,11 @@ namespace TinkersSatchelUnofficialPatch
             ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
             ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
             ("WranglerRechargeBoost", WranglerRechargeBoost), ("GoFasterRexLaunch", GoFasterRexLaunch), ("DefibHealSources", DefibHealSources),
-            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects),
+            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
+            ("GoFasterSurvivorBoosts", GoFasterSurvivorBoosts), ("GoFasterIceWallLaunchPad", GoFasterIceWallLaunchPad),
         };
 
-        public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));
+        public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"))
+            + "; Go Faster numbers: " + string.Join(", ", Numbers.Select(n => $"{n.key}={Fracs[n.key].ToString(CultureInfo.InvariantCulture)}"));
     }
 }

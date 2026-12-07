@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4 (not published)
+
+Go-Faster Stripes on the survivors that came after TinkersSatchel 6.0.1, in the new section `6. Go Faster`. Each boost is 1 + BuffFrac x its own number x stacks, moves only its user (no extra damage or push on enemies) and has its own number in that section. Offline checks only; not tested in game yet.
+
+- Huntress: TinkersSatchel looks up Blink and Phase Blink by names game 1.5.x no longer uses, so both got their own boost and the generic speed buff on top. Both now count as handled, so they get only their own boost (`GoFasterHuntressBlink`, #42). Host, where the generic buff is given.
+- Eleven utility skills of Railgunner, Void Fiend, Seeker, CHEF, False Son, Drifter and Operator get their own boost instead of the generic speed buff (`GoFasterSurvivorBoosts`, #29). The numbers are 0.5, except Seeker's two vehicles (0.35) and False Son's Meridian's Will (0.25). Railgunner's mine pushes her further, and she gets the game's fall-damage protection until she lands. Railgunner's part runs on the host; the rest runs on each player's own PC. A skill whose game code isn't the expected shape keeps the generic buff, with one log line.
+- Artificer's Ice Wall launch pad, off by default (`GoFasterIceWallLaunchPad`, #30). On: instead of teleporting Artificer onto her wall, each pillar of a wall whose Artificer holds Go-Faster Stripes launches any player who runs into it up and forward (25 m/s up and 15 m/s forward at one stack, up to double with more stacks), with air control and no fall damage, at most once every 0.75 s. Enemies aren't launched. Every PC adds pads to its own pillars; the host gives the fall-damage protection.
+
 ## 0.2.3 (not published)
 
 Four parts of items that TinkersSatchel's author left unfinished. Each is its own setting in the new section `5. Unfinished item parts`, on by default, and is set up at the first run start. Offline checks only; not tested in game yet.

@@ -174,10 +174,14 @@ namespace ThinkInvisible.TinkersSatchel
         public UnityEngine.GameObject bulwarkDroneInteractablePrefab { get; private set; }
     }
 
-    /// <summary>TinkersSatchel 6.0.1's REX hook, same statements (GoFaster.FireSonicBoom_OnEnter).</summary>
-    public class GoFaster
+    /// <summary>TinkersSatchel 6.0.1's Go-Faster Stripes: the REX hook (same statements as FireSonicBoom_OnEnter), the
+    /// handled-skill list, and the Ice Wall hook (orig, then the teleport, counted here).</summary>
+    public class GoFaster : Item<GoFaster>
     {
         public delegate void orig_OnEnter(FireSonicBoom self);
+        public delegate void orig_OnExit(EntityStates.Mage.Weapon.PrepWall self);
+        public List<RoR2.Skills.SkillDef> handledSkillDefs = new List<RoR2.Skills.SkillDef>();
+        public int Teleports;
         public float buffFrac { get; set; } = 1f;
         public float treebotSonicBoomFrac { get; set; } = 1f;
         public float treebotSonicBoom2Frac { get; set; } = 1f;
@@ -199,6 +203,15 @@ namespace ThinkInvisible.TinkersSatchel
         }
 
         public void Enter(FireSonicBoom state) => FireSonicBoom_OnEnter(s => { }, state);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void PrepWall_OnExit(orig_OnExit orig, EntityStates.Mage.Weapon.PrepWall self)
+        {
+            orig(self);
+            if (GetCountEffective(null) > 0) Teleports++;
+        }
+
+        public void Exit(EntityStates.Mage.Weapon.PrepWall state) => PrepWall_OnExit(s => s.Exits++, state);
     }
 
     /// <summary>TinkersSatchel 6.0.1's Lemurian's Claw purchase (MonkeysPaw.PerformEquipmentAction), same event calls.</summary>
