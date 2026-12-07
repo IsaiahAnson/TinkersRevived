@@ -8,12 +8,16 @@ namespace TinkersRevived
         // The game's Extra Equipment count plus this plugin's hidden extra slots, never fewer than the game's.
         public static int AddSlots(int vanilla, int extra) => vanilla + Math.Max(0, extra);
 
-        // Artifact of Reconfiguration empties a player's equipment after use. Drones and AI keep theirs, and
-        // equipment that transforms on use (the game swaps it right after) is left for the game.
-        public static bool ShouldEmpty(bool active, bool isPlayer, bool transforms) => active && isPlayer && !transforms;
+        // Artifact of Reconfiguration empties a player's equipment after use. Drones and AI keep theirs, equipment
+        // that transforms on use (the game swaps it right after) is left for the game, and so is a press the game
+        // marks as not a real use (the Totem of Sacrifice's first press, which only starts placing it).
+        public static bool ShouldEmpty(bool active, bool isPlayer, bool transforms, bool notARealUse) =>
+            active && isPlayer && !transforms && !notARealUse;
 
-        // Extra equipment barrels each stage: only with the artifact on, a director and ground nodes to place them on.
-        public static bool ShouldSpawnExtras(bool active, bool hasDirector, bool hasGroundNodes) => active && hasDirector && hasGroundNodes;
+        // Extra equipment barrels each stage: only with the artifact on, a director and ground nodes to place them on,
+        // on a stage the game itself gave an interactable budget (not a hub or special stage).
+        public static bool ShouldSpawnExtras(bool active, bool hasDirector, bool hasGroundNodes, bool hasInteractables) =>
+            active && hasDirector && hasGroundNodes && hasInteractables;
 
         public static int ExtraSpawnCount(int participants, int perPlayer) => Math.Max(0, participants) * Math.Max(0, perPlayer);
 

@@ -330,10 +330,11 @@ namespace ReviveTest
 
         static void ArtifactRules()
         {
-            Check("ShouldEmpty: artifact on, a player, no transform -> emptied", Rules.ShouldEmpty(true, true, false));
-            Check("ShouldEmpty: not a player (drone or AI) -> kept", !Rules.ShouldEmpty(true, false, false));
-            Check("ShouldEmpty: equipment that transforms on use -> kept, the game transforms it", !Rules.ShouldEmpty(true, true, true));
-            Check("ShouldEmpty: artifact off -> kept", !Rules.ShouldEmpty(false, true, false));
+            Check("ShouldEmpty: artifact on, a player, no transform -> emptied", Rules.ShouldEmpty(true, true, false, false));
+            Check("ShouldEmpty: not a player (drone or AI) -> kept", !Rules.ShouldEmpty(true, false, false, false));
+            Check("ShouldEmpty: equipment that transforms on use -> kept, the game transforms it", !Rules.ShouldEmpty(true, true, true, false));
+            Check("ShouldEmpty: artifact off -> kept", !Rules.ShouldEmpty(false, true, false, false));
+            Check("Final review: the Totem of Sacrifice's first press (placement, not a real use) -> kept", !Rules.ShouldEmpty(true, true, false, true));
             Check("Description(2) reads 3 slots", Rules.Description(2) ==
                 "Start with 3 equipment slots. Equipment is used up instead of recharging, and equipment barrels are more common.");
             Check("Description(0) reads 1 slot, singular", Rules.Description(0) ==
@@ -360,6 +361,9 @@ namespace ReviveTest
                         && (i.Next?.OpCode == Cil.OpCodes.Ldfld || i.Next?.OpCode == Cil.OpCodes.Ldflda)
                         && (i.Next.Operand as Cecil.FieldReference)?.Name == "equipmentIndexToTransformInto");
                     Check("Review Focus 1: the detailed event fires before the transform-on-use check", fired >= 0 && transform >= 0 && fired < transform);
+                    int notRealUse = ins.FindIndex(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "dontActivateOnEquipmentUseEffects");
+                    Check("Final review: the detailed event fires before the game reads and clears dontActivateOnEquipmentUseEffects",
+                        fired >= 0 && notRealUse >= 0 && fired < notRealUse);
                 }
                 var detailed = slot?.NestedTypes.FirstOrDefault(t => t.Name == "EquipmentActivatedDetailedDelegate")?.Methods.FirstOrDefault(m => m.Name == "Invoke");
                 Check("EquipmentActivatedDetailedDelegate.Invoke takes (EquipmentSlot, EquipmentIndex, in EquipmentLocation)",
@@ -372,6 +376,8 @@ namespace ReviveTest
                     result != null && result.IsPrivate && result.FieldType.FullName == "RoR2.EquipmentSlot/FireEquipmentResult");
                 Check("FireEquipmentResult has a field equipmentIndexToTransformInto", slot?.NestedTypes.FirstOrDefault(t => t.Name == "FireEquipmentResult")
                     ?.Fields.Any(f => f.Name == "equipmentIndexToTransformInto") == true);
+                Check("FireEquipmentResult has a bool field dontActivateOnEquipmentUseEffects", slot?.NestedTypes.FirstOrDefault(t => t.Name == "FireEquipmentResult")
+                    ?.Fields.Any(f => f.Name == "dontActivateOnEquipmentUseEffects" && f.FieldType.FullName == "System.Boolean") == true);
 
                 Check("Run.onPlayerFirstCreatedServer is a static event of Action<Run, PlayerCharacterMasterController>", FindType(RoR2Dll, "RoR2.Run")?.Events.Any(e =>
                     e.Name == "onPlayerFirstCreatedServer" && e.AddMethod.IsStatic
@@ -391,6 +397,14 @@ namespace ReviveTest
                     && catalog.Fields.Any(f => f.Name == "availability" && f.IsStatic && f.IsPublic));
             }
 
+            // The built plugin: every game event handler catches its own errors, and used-up equipment skips the Totem's placement press.
+            var reconfig = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.Reconfiguration") : null;
+            Check("built plugin has TinkersRevived.Reconfiguration", reconfig != null);
+            foreach (var handler in new[] { "OnPlayerFirstCreated", "OnEquipmentUsed", "OnScenePopulated", "OnScenePrePopulate" })
+                Check($"Final review: Reconfiguration.{handler} catches its own errors", reconfig?.Methods.FirstOrDefault(m => m.Name == handler)?.Body.HasExceptionHandlers == true);
+            Check("Final review: Reconfiguration.OnEquipmentUsed reads dontActivateOnEquipmentUseEffects", reconfig?.Methods.FirstOrDefault(m => m.Name == "OnEquipmentUsed")
+                ?.Body.Instructions.Any(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "dontActivateOnEquipmentUseEffects") == true);
+
             // The step-aside token: how TinkersSatchel 6.0.1 names its artifacts.
             var tks = TinkersDll();
             if (tks == null) { Skip("TinkersSatchel not installed in " + Plugins); return; }
@@ -409,10 +423,11 @@ namespace ReviveTest
 
         static void Barrels()
         {
-            Check("ShouldSpawnExtras: artifact on, director, ground nodes -> spawn", Rules.ShouldSpawnExtras(true, true, true));
-            Check("Review Focus 3: no director -> skip", !Rules.ShouldSpawnExtras(true, false, true));
-            Check("Review Focus 3: no ground nodes -> skip", !Rules.ShouldSpawnExtras(true, true, false));
-            Check("Review Focus 4: artifact off -> skip", !Rules.ShouldSpawnExtras(false, true, true));
+            Check("ShouldSpawnExtras: artifact on, director, ground nodes, interactables -> spawn", Rules.ShouldSpawnExtras(true, true, true, true));
+            Check("Review Focus 3: no director -> skip", !Rules.ShouldSpawnExtras(true, false, true, true));
+            Check("Review Focus 3: no ground nodes -> skip", !Rules.ShouldSpawnExtras(true, true, false, true));
+            Check("Review Focus 4: artifact off -> skip", !Rules.ShouldSpawnExtras(false, true, true, true));
+            Check("Final review: a stage with no interactable budget (hub or special stage) -> skip", !Rules.ShouldSpawnExtras(true, true, true, false));
             Check("ExtraSpawnCount(2 players, 3 each) is 6", Rules.ExtraSpawnCount(2, 3) == 6);
             Check("ExtraSpawnCount(0 players, 3 each) is 0", Rules.ExtraSpawnCount(0, 3) == 0);
             Check("ExtraSpawnCount(2 players, -1 each) is 0", Rules.ExtraSpawnCount(2, -1) == 0);
@@ -423,9 +438,22 @@ namespace ReviveTest
             Check("NeedsManualScale: money the game already scales -> leave it", !Rules.NeedsManualScale(true, true));
             Check("NeedsManualScale: not money -> leave it", !Rules.NeedsManualScale(false, false));
 
+            var reconfig = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.Reconfiguration") : null;
+            Check("Final review: Reconfiguration.Hook subscribes to SceneDirector.onPrePopulateSceneServer", reconfig?.Methods.FirstOrDefault(m => m.Name == "Hook")
+                ?.Body.Instructions.Any(i => CalledName(i) == "add_onPrePopulateSceneServer") == true);
+
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
-            Check("SceneDirector.onPostPopulateSceneServer is a static event of Action<SceneDirector>", FindType(RoR2Dll, "RoR2.SceneDirector")?.Events.Any(e =>
-                e.Name == "onPostPopulateSceneServer" && e.AddMethod.IsStatic && e.EventType.FullName == "System.Action`1<RoR2.SceneDirector>") == true);
+            var director = FindType(RoR2Dll, "RoR2.SceneDirector");
+            foreach (var ev in new[] { "onPrePopulateSceneServer", "onPostPopulateSceneServer" })
+                Check($"SceneDirector.{ev} is a static event of Action<SceneDirector>", director?.Events.Any(e =>
+                    e.Name == ev && e.AddMethod.IsStatic && e.EventType.FullName == "System.Action`1<RoR2.SceneDirector>") == true);
+            Check("SceneDirector.interactableCredit has a public getter", director?.Properties.Any(p => p.Name == "interactableCredit" && p.GetMethod?.IsPublic == true) == true);
+            var start = director?.Methods.FirstOrDefault(m => m.Name == "Start" && m.HasBody)?.Body.Instructions.ToList();
+            int setCredit = start?.FindLastIndex(i => CalledName(i) == "set_interactableCredit") ?? -1;
+            int pre = start?.FindIndex(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "onPrePopulateSceneServer") ?? -1;
+            int populate = start?.FindIndex(i => CalledName(i) == "PopulateScene") ?? -1;
+            Check("Final review: SceneDirector.Start sets interactableCredit, then fires onPrePopulateSceneServer, then spends it in PopulateScene",
+                setCredit >= 0 && pre > setCredit && populate > pre);
             Check("DirectorSpawnRequest(SpawnCard, DirectorPlacementRule, Xoroshiro128Plus) exists", FindType(RoR2Dll, "RoR2.DirectorSpawnRequest")?.Methods.Any(m =>
                 m.IsConstructor && m.IsPublic && m.Parameters.Select(p => p.ParameterType.FullName)
                     .SequenceEqual(new[] { "RoR2.SpawnCard", "RoR2.DirectorPlacementRule", "Xoroshiro128Plus" })) == true);

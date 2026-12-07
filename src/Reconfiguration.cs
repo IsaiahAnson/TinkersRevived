@@ -18,9 +18,10 @@ namespace TinkersRevived
         public static ArtifactDef Def { get; private set; }
         static bool steppedAside;
         static AccessTools.FieldRef<EquipmentSlot, EquipmentSlot.FireEquipmentResult> fireEquipmentResult;
-        static bool reportedUseError;
+        static bool reportedUseError, reportedSlotError;
         static InteractableSpawnCard barrelCard, multishopCard;
-        static bool cardsLoaded, reportedSpawnError;
+        static bool cardsLoaded, reportedSpawnError, reportedBudgetError;
+        static bool stageHasInteractables; // set before the scene director spends its budget, read after
         const int SpawnTries = 10;
 
         public static bool IsActive =>
@@ -52,6 +53,7 @@ namespace TinkersRevived
             if (Def == null) return;
             ArtifactCatalog.availability.CallWhenAvailable(CheckStepAside);
             Run.onPlayerFirstCreatedServer += OnPlayerFirstCreated;
+            SceneDirector.onPrePopulateSceneServer += OnScenePrePopulate;
             SceneDirector.onPostPopulateSceneServer += OnScenePopulated;
             try
             {
@@ -76,15 +78,41 @@ namespace TinkersRevived
             TinkersRevivedPlugin.Log.LogWarning("Artifact of Reconfiguration: TinkersSatchel's own version is back; ours stays off");
         }
 
-        // Host. Covers players who join mid-run too.
+        // Host. Covers players who join mid-run too. Runs inside the game's run start, so nothing escapes.
         static void OnPlayerFirstCreated(Run run, PlayerCharacterMasterController player)
         {
-            if (!IsActive || player == null) return;
-            var master = player.master;
-            if (master == null || master.inventory == null) return;
-            int extra = TinkersRevivedPlugin.Cfg.ExtraSlots;
-            ExtraSlots.Grant(master.inventory, extra);
-            if (TinkersRevivedPlugin.Cfg.DebugLog) TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: gave {extra} extra slots to a player");
+            try
+            {
+                if (!IsActive || player == null) return;
+                var master = player.master;
+                if (master == null || master.inventory == null) return;
+                int extra = TinkersRevivedPlugin.Cfg.ExtraSlots;
+                ExtraSlots.Grant(master.inventory, extra);
+                if (TinkersRevivedPlugin.Cfg.DebugLog) TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: gave {extra} extra slots to a player");
+            }
+            catch (Exception e)
+            {
+                if (reportedSlotError) return;
+                reportedSlotError = true;
+                TinkersRevivedPlugin.Log.LogError($"Reconfiguration: giving extra slots failed; shown once: {e}");
+            }
+        }
+
+        // Host, after the scene director has worked out its interactable budget and before it spends it. Hub and
+        // special stages (the Bazaar, for one) get no budget, and get no extra barrels either.
+        static void OnScenePrePopulate(SceneDirector director)
+        {
+            stageHasInteractables = false;
+            try
+            {
+                stageHasInteractables = director != null && director.interactableCredit > 0;
+            }
+            catch (Exception e)
+            {
+                if (reportedBudgetError) return;
+                reportedBudgetError = true;
+                TinkersRevivedPlugin.Log.LogError($"Reconfiguration: reading this stage's interactable budget failed; shown once: {e}");
+            }
         }
 
         // Host, after the scene director has placed the stage's interactables.
@@ -93,7 +121,8 @@ namespace TinkersRevived
             try
             {
                 var sceneInfo = SceneInfo.instance;
-                if (!Rules.ShouldSpawnExtras(IsActive, DirectorCore.instance != null, sceneInfo != null && sceneInfo.groundNodes != null)) return;
+                if (!Rules.ShouldSpawnExtras(IsActive, DirectorCore.instance != null, sceneInfo != null && sceneInfo.groundNodes != null,
+                        stageHasInteractables)) return;
                 if (!LoadCards()) return;
 
                 var run = Run.instance;
@@ -146,9 +175,11 @@ namespace TinkersRevived
                 var body = slot.characterBody;
                 var master = body != null ? body.master : null;
                 bool isPlayer = master != null && master.playerCharacterMasterController != null;
-                bool transforms = fireEquipmentResult(slot).equipmentIndexToTransformInto.HasValue;
+                var result = fireEquipmentResult(slot);
+                bool transforms = result.equipmentIndexToTransformInto.HasValue;
+                bool notARealUse = result.dontActivateOnEquipmentUseEffects; // the Totem of Sacrifice's first press
                 var inventory = body != null ? body.inventory : null; // the slot's own inventory field is private; it copies this one
-                if (inventory == null || !Rules.ShouldEmpty(IsActive, isPlayer, transforms)) return;
+                if (inventory == null || !Rules.ShouldEmpty(IsActive, isPlayer, transforms, notARealUse)) return;
                 inventory.SetEquipment(in EquipmentState.empty, in location);
                 if (TinkersRevivedPlugin.Cfg.DebugLog)
                 {
