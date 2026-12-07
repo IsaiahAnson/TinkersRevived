@@ -9,7 +9,7 @@ Live rounds: solo on the `Revived Test` profile first, then one multiplayer roun
 Both scripts refuse to run while the game is open or from inside the Claude desktop package, so start them with `Invoke-CimMethod Win32_Process Create`. Each logs to `dist\install.log` and ends with `RESULT ok` or `RESULT failed: <why>`. `-DryRun` checks and lists without changing anything.
 
 - `tools\make_test_profile.ps1`: copies the Default profile to `Revived Test`. `-Refresh` mirrors Default's plugins, patchers, config and `mods.yml` into an existing `Revived Test`, keeping Tinkers Revived's folder and config.
-- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. It refuses Default unless `-AllowDefault` is passed.
+- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "<section>"]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. `-Enable` sets `Enabled = true` in the named config section, such as `"Mostly-Tame Mimic"`. It refuses Default unless `-AllowDefault` is passed.
 
 ## Round 1: 0.1.0, solo on Revived Test
 
@@ -26,3 +26,8 @@ Both scripts refuse to run while the game is open or from inside the Claude desk
   - Saved lobby artifacts: unchanged.
   - Artifact-off run: no slots given and no Reconfiguration lines (about 35 seconds in the Bazaar).
 - Result: round 1 passed. #8 is closed, #1 and #12 are labeled `tested-in-game`, and tag `round-1` is on b4af9ee.
+
+## Round 2: 0.2.0, solo on Revived Test
+
+- Checklist: #14. Build: PR #13, offline checks 308 pass, 0 fail, 0 skip.
+- 2026-12-07, 4:56 AM: install armed with `-DebugLog -Enable "Mostly-Tame Mimic"`. It waits for the game to close, then copies 0.2.0 into `Revived Test` and turns the Mimic on there. Default not touched.
