@@ -19,7 +19,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings", "art", "slots" };
+        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -58,6 +58,7 @@ namespace ReviveTest
                     case "settings": SettingsFile(); break;
                     case "art": ArtPaths(); break;
                     case "slots": Slots(); break;
+                    case "artifact": ArtifactRules(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -307,6 +308,100 @@ namespace ReviveTest
             var tag = FindType(RoR2Dll, "RoR2.ItemTag");
             foreach (var t in new[] { "CannotSteal", "CannotCopy", "CannotDuplicate", "CannotTransform", "CannotDisable", "CannotShare", "CannotMagnify" })
                 Check("ItemTag has " + t, tag?.Fields.Any(f => f.Name == t) == true);
+        }
+
+        // ---------- artifact: Artifact of Reconfiguration's rules, and the game members it hooks ----------
+
+        // A parameter type without modreq/modopt wrappers: "in" parameters on delegates carry modreq(InAttribute).
+        static string TypeName(Cecil.TypeReference t)
+        {
+            while (t is Cecil.IModifierType mod) t = mod.ElementType;
+            return t?.FullName;
+        }
+
+        static bool Stores(Cil.Instruction i, string member) =>
+            ((i.OpCode == Cil.OpCodes.Stfld || i.OpCode == Cil.OpCodes.Stsfld) && i.Operand is Cecil.FieldReference f
+                && (f.Name == member || f.Name == "<" + member + ">k__BackingField"))
+            || (CalledName(i) == "set_" + member);
+
+        static bool HasString(Cecil.MethodDefinition m, string s) =>
+            m.HasBody && m.Body.Instructions.Any(i => i.OpCode == Cil.OpCodes.Ldstr && i.Operand as string == s);
+
+        static void ArtifactRules()
+        {
+            Check("ShouldEmpty: artifact on, a player, no transform -> emptied", Rules.ShouldEmpty(true, true, false));
+            Check("ShouldEmpty: not a player (drone or AI) -> kept", !Rules.ShouldEmpty(true, false, false));
+            Check("ShouldEmpty: equipment that transforms on use -> kept, the game transforms it", !Rules.ShouldEmpty(true, true, true));
+            Check("ShouldEmpty: artifact off -> kept", !Rules.ShouldEmpty(false, true, false));
+            Check("Description(2) reads 3 slots", Rules.Description(2) ==
+                "Start with 3 equipment slots. Equipment is used up instead of recharging, and equipment barrels are more common.");
+            Check("Description(0) reads 1 slot, singular", Rules.Description(0) ==
+                "Start with 1 equipment slot. Equipment is used up instead of recharging, and equipment barrels are more common.");
+            Check("OriginalArtifactToken is TINKERSSATCHEL_DISPOSABLEEQUIP_NAME_RENDERED",
+                StepAside.OriginalArtifactToken == "TINKERSSATCHEL_DISPOSABLEEQUIP_NAME_RENDERED");
+            Check("IsBack finds the original token", StepAside.IsBack(new[] { "A", "TINKERSSATCHEL_DISPOSABLEEQUIP_NAME_RENDERED" }, StepAside.OriginalArtifactToken));
+            Check("IsBack is false without it", !StepAside.IsBack(new[] { "A" }, StepAside.OriginalArtifactToken));
+            Check("IsBack skips artifacts with no name token", !StepAside.IsBack(new string[] { null, "A" }, StepAside.OriginalArtifactToken));
+
+            if (!File.Exists(RoR2Dll)) Skip("RoR2.dll not found: " + RoR2Dll);
+            else
+            {
+                var slot = FindType(RoR2Dll, "RoR2.EquipmentSlot");
+                var executed = slot?.Methods.FirstOrDefault(m => m.Name == "OnEquipmentExecuted" && m.Parameters.Count == 2
+                    && TypeName(m.Parameters[0].ParameterType) == "RoR2.EquipmentLocation&" && m.Parameters[1].ParameterType.FullName == "RoR2.EquipmentIndex");
+                Check("EquipmentSlot.OnEquipmentExecuted(in EquipmentLocation, EquipmentIndex) exists", executed != null);
+                if (executed != null)
+                {
+                    var ins = executed.Body.Instructions.ToList();
+                    int fired = ins.FindIndex(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "onServerEquipmentActivatedDetailed");
+                    int transform = ins.FindIndex(i => (i.OpCode == Cil.OpCodes.Ldfld || i.OpCode == Cil.OpCodes.Ldflda)
+                        && (i.Operand as Cecil.FieldReference)?.Name == "fireEquipmentResult"
+                        && (i.Next?.OpCode == Cil.OpCodes.Ldfld || i.Next?.OpCode == Cil.OpCodes.Ldflda)
+                        && (i.Next.Operand as Cecil.FieldReference)?.Name == "equipmentIndexToTransformInto");
+                    Check("Review Focus 1: the detailed event fires before the transform-on-use check", fired >= 0 && transform >= 0 && fired < transform);
+                }
+                var detailed = slot?.NestedTypes.FirstOrDefault(t => t.Name == "EquipmentActivatedDetailedDelegate")?.Methods.FirstOrDefault(m => m.Name == "Invoke");
+                Check("EquipmentActivatedDetailedDelegate.Invoke takes (EquipmentSlot, EquipmentIndex, in EquipmentLocation)",
+                    detailed != null && detailed.Parameters.Select(p => TypeName(p.ParameterType))
+                        .SequenceEqual(new[] { "RoR2.EquipmentSlot", "RoR2.EquipmentIndex", "RoR2.EquipmentLocation&" }));
+                Check("EquipmentSlot.onServerEquipmentActivatedDetailed is a static event of that delegate", slot?.Events.Any(e =>
+                    e.Name == "onServerEquipmentActivatedDetailed" && e.AddMethod.IsStatic && e.EventType.FullName == "RoR2.EquipmentSlot/EquipmentActivatedDetailedDelegate") == true);
+                var result = slot?.Fields.FirstOrDefault(f => f.Name == "fireEquipmentResult");
+                Check("EquipmentSlot has a private field fireEquipmentResult of type FireEquipmentResult",
+                    result != null && result.IsPrivate && result.FieldType.FullName == "RoR2.EquipmentSlot/FireEquipmentResult");
+                Check("FireEquipmentResult has a field equipmentIndexToTransformInto", slot?.NestedTypes.FirstOrDefault(t => t.Name == "FireEquipmentResult")
+                    ?.Fields.Any(f => f.Name == "equipmentIndexToTransformInto") == true);
+
+                Check("Run.onPlayerFirstCreatedServer is a static event of Action<Run, PlayerCharacterMasterController>", FindType(RoR2Dll, "RoR2.Run")?.Events.Any(e =>
+                    e.Name == "onPlayerFirstCreatedServer" && e.AddMethod.IsStatic
+                    && e.EventType.FullName == "System.Action`2<RoR2.Run,RoR2.PlayerCharacterMasterController>") == true);
+                Check("EquipmentState.empty is a static field", FindType(RoR2Dll, "RoR2.EquipmentState")?.Fields.Any(f => f.Name == "empty" && f.IsStatic) == true);
+                Check("Inventory.SetEquipment(in EquipmentState, in EquipmentLocation) exists", FindType(RoR2Dll, "RoR2.Inventory")?.Methods.Any(m =>
+                    m.Name == "SetEquipment" && m.IsPublic && m.Parameters.Count == 2 && TypeName(m.Parameters[0].ParameterType) == "RoR2.EquipmentState&"
+                    && TypeName(m.Parameters[1].ParameterType) == "RoR2.EquipmentLocation&") == true);
+                Check("RunArtifactManager.IsArtifactEnabled(ArtifactDef) exists", FindType(RoR2Dll, "RoR2.RunArtifactManager")?.Methods.Any(m =>
+                    m.Name == "IsArtifactEnabled" && m.IsPublic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.ArtifactDef") == true);
+                Check("ArtifactDef.cachedName has a public setter", FindType(RoR2Dll, "RoR2.ArtifactDef")?.Properties.Any(p =>
+                    p.Name == "cachedName" && p.SetMethod != null && p.SetMethod.IsPublic) == true);
+                var catalog = FindType(RoR2Dll, "RoR2.ArtifactCatalog");
+                Check("ArtifactCatalog has artifactCount, GetArtifactDef(ArtifactIndex) and a static availability field",
+                    catalog != null && catalog.Properties.Any(p => p.Name == "artifactCount" && p.GetMethod.IsStatic)
+                    && catalog.Methods.Any(m => m.Name == "GetArtifactDef" && m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.ArtifactIndex")
+                    && catalog.Fields.Any(f => f.Name == "availability" && f.IsStatic && f.IsPublic));
+            }
+
+            // The step-aside token: how TinkersSatchel 6.0.1 names its artifacts.
+            var tks = TinkersDll();
+            if (tks == null) { Skip("TinkersSatchel not installed in " + Plugins); return; }
+            var methods = Read(tks).MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).ToList();
+            Check("TinkersSatchel's longIdentifier is \"TinkersSatchel\"", methods.Any(m => m.Body.Instructions.Any(i =>
+                i.OpCode == Cil.OpCodes.Ldstr && i.Operand as string == "TinkersSatchel" && i.Next != null && Stores(i.Next, "longIdentifier"))));
+            Check("a TinkersSatchel module method builds nameToken with \"_NAME\"", methods.Any(m =>
+                HasString(m, "_NAME") && m.Body.Instructions.Any(i => Stores(i, "nameToken"))));
+            Check("TinkersSatchel's Artifact base adds \"_RENDERED\" to the ArtifactDef's nameToken", methods.Any(m =>
+                m.DeclaringType.FullName == "ThinkInvisible.TinkersSatchel.Artifact" && HasString(m, "_RENDERED")
+                && m.Body.Instructions.Any(i => i.OpCode == Cil.OpCodes.Stfld && (i.Operand as Cecil.FieldReference)?.DeclaringType.FullName == "RoR2.ArtifactDef"
+                                               && (i.Operand as Cecil.FieldReference)?.Name == "nameToken")));
         }
     }
 }

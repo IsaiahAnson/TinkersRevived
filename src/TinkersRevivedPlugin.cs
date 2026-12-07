@@ -30,6 +30,8 @@ namespace TinkersRevived
             Art.Init();
             ExtraSlots.Register();
             ExtraSlots.Hook();
+            Reconfiguration.Register();
+            Reconfiguration.Hook();
         }
     }
 }
