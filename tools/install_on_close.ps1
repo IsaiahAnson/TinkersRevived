@@ -11,7 +11,8 @@ Run it outside the Claude desktop package, or the files land in Claude's private
 -DebugLog sets [General] DebugLog = true in that profile's Mentalize.TinkersRevived.cfg (made if missing).
 -Enable sets Enabled = true under each named [section] of that file, adding the section if it's missing. Nothing else changes.
 -Set "<Section>:<Key>=<Value>" sets Key = Value under [Section] the same way, after -Enable. An entry with no ":" or no "="
-  stops the run before any change. For more than one -Set entry, start it with -Command "& '<script>' -Set 'a','b'":
+  stops the run before any change, and so does a section or key BepInEx refuses (= tab \ " ' [ ]): write
+  "Scavengers Rucksack", not "Scavenger's Rucksack". For more than one -Set entry, start it with -Command "& '<script>' -Set 'a','b'":
   -File passes "a,b" as one entry.
 -ProfileName Default is refused unless -AllowDefault is passed.
 -DryRun runs the checks now, without waiting or copying. A profile that doesn't exist yet is only a note then.
@@ -106,7 +107,9 @@ try {
 
     Write-Log ("install: profile '$ProfileName', pid $PID" + $(if ($DebugLog) { ", debug log on" } else { "" }) + $(if ($Enable.Count) { ", enable " + ($Enable -join ", ") } else { "" }) + $(if ($Set.Count) { ", set " + ($Set -join ", ") } else { "" }) + $(if ($DryRun) { ", dry run" } else { "" }))
     if ($ProfileName -eq "Default" -and -not $AllowDefault) { throw "refusing to install into Default without -AllowDefault" }
-    foreach ($section in $Enable) { if ($section -match '[\[\]\r\n]' -or -not $section.Trim()) { throw "not a section name: '$section'" } }
+    # BepInEx refuses these in section and key names, and a cfg holding one stops the whole plugin from loading.
+    $badName = '[=\t\\"''\[\]\r\n]'
+    foreach ($section in $Enable) { if ($section -match $badName -or -not $section.Trim()) { throw "not a section name BepInEx accepts (no = tab \ "" ' [ ]): '$section'" } }
     # -Enable first, then -Set, so a -Set entry for the same key wins.
     $values = New-Object System.Collections.Generic.List[object]
     foreach ($section in $Enable) { $values.Add([pscustomobject]@{ Section = $section; Key = "Enabled"; Value = "true" }) }
@@ -117,8 +120,8 @@ try {
         $section = $entry.Substring(0, $colon).Trim()
         $key = $entry.Substring($colon + 1, $equals - $colon - 1).Trim()
         $value = $entry.Substring($equals + 1).Trim()
-        if (-not $section -or $section -match '[\[\]\r\n]') { throw "not a section name in -Set entry: '$entry'" }
-        if (-not $key -or $key -match '[\[\]\r\n]' -or $value -match '[\r\n]') { throw "not a key and value in -Set entry: '$entry'" }
+        if (-not $section -or $section -match $badName) { throw "not a section name BepInEx accepts (no = tab \ "" ' [ ]) in -Set entry: '$entry'" }
+        if (-not $key -or $key -match $badName -or $value -match '[\r\n]') { throw "not a key and value BepInEx accepts in -Set entry: '$entry'" }
         $values.Add([pscustomobject]@{ Section = $section; Key = $key; Value = $value })
     }
     $enableNote = ($values | ForEach-Object { " and set [$($_.Section)] $($_.Key) = $($_.Value)" }) -join ""

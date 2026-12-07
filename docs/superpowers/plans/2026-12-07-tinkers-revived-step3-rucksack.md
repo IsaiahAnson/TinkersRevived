@@ -43,7 +43,7 @@ The Rummage never switches sets inside the use event. The game still runs the tr
 - Text:
   - Tokens use the `TKREV_` prefix, are English, and go through R2API Language.
 - Config:
-  - `Mentalize.TinkersRevived.cfg`, section `[Scavenger's Rucksack]`.
+  - `Mentalize.TinkersRevived.cfg`, section `[Scavengers Rucksack]` (no apostrophe: BepInEx refuses one in a section name).
 - Logging:
   - One line per item at load, and one line per hook saying applied or "not applied".
   - Per-event lines only behind `DebugLog`. Nothing per frame.
@@ -210,14 +210,14 @@ git commit -m "Rucksack rules: backpack drop, extra sets, rummage decisions and 
 
 - [ ] **Step 1: Write the failing checks in `SettingsFile()`**
 
-On the existing fresh temp file, check that section `[Scavenger's Rucksack]` is written, with these defaults read back:
+On the existing fresh temp file, check that section `[Scavengers Rucksack]` is written, with these defaults read back:
 
 | Key | Default | Range |
 |---|---|---|
 | `Enabled` | false | |
 | `DropChance` | 0.05 | 0–1 |
 
-Then add `[Scavenger's Rucksack]` with `DropChance = 2` to the existing out-of-range file. It must read back as 1. The existing General, Artifact and Mimic checks must still pass.
+Then add `[Scavengers Rucksack]` with `DropChance = 2` to the existing out-of-range file. It must read back as 1. The existing General, Artifact and Mimic checks must still pass.
 
 - [ ] **Step 2: Run it and watch it fail**
 
@@ -515,14 +515,14 @@ Expected: every mode reports 0 fail.
 
 - [ ] **Step 4: Verify the installer without changing anything**
 
-Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_on_close.ps1 -ProfileName "Revived Test" -DebugLog -Enable "Scavenger's Rucksack" -Set "Scavenger's Rucksack:DropChance=1" -DryRun`
+Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_on_close.ps1 -ProfileName "Revived Test" -DebugLog -Enable "Scavengers Rucksack" -Set "Scavengers Rucksack:DropChance=1" -DryRun`
 
 Expected:
 - `dist\install.log` gets a dry-run entry naming:
   - the DLL copy
   - `DebugLog = true`
-  - `[Scavenger's Rucksack] Enabled = true`
-  - `[Scavenger's Rucksack] DropChance = 1`
+  - `[Scavengers Rucksack] Enabled = true`
+  - `[Scavengers Rucksack] DropChance = 1`
 - The entry ends `RESULT ok`, and nothing in the profile changes.
 
 Then run it once more with `-Set "Bad"` and `-DryRun`. Expected: `RESULT failed`, naming `Bad`.
@@ -552,8 +552,8 @@ git commit -m "Tinkers Revived 0.3.0: Scavenger's Rucksack docs, version, instal
 
    Add the issue to Roadmap #6 under stage 3.
 3. With the game closed, start the installer outside the Claude package with:
-   - `-ProfileName "Revived Test" -DebugLog -Enable "Scavenger's Rucksack" -Set "Scavenger's Rucksack:DropChance=1"`
-   - plus `"Mostly-Tame Mimic:Enabled=false"` in `-Set` only if he wants #14's Mimic-off run in the same round
+   - `-ProfileName "Revived Test" -DebugLog -Enable "Scavengers Rucksack" -Set "Scavengers Rucksack:DropChance=1"`
+   - plus `"Mostly-Tame Mimic:Enabled=false"` as a second `-Set` entry only if he wants #14's Mimic-off run in the same round. Two entries need `-Command "& '<script>' -Set 'a','b'"`, because `-File` passes "a,b" as one entry.
 
    Check for `RESULT ok` in `dist\install.log`, and add the round 3 entry to TESTING.md. Put `DropChance` back to 0.05 the same way after the drop check.
 4. The PR merges only on his yes, after round 3.
