@@ -7,15 +7,24 @@ namespace TinkersRevived
     {
         const string General = "General";
         const string Artifact = "Artifact of Reconfiguration";
+        const string Mimic = "Mostly-Tame Mimic";
 
         ConfigEntry<bool> debugLog;
         ConfigEntry<int> extraSlots, extraEquipmentSpawns;
         ConfigEntry<float> multishopChance;
+        ConfigEntry<bool> mimicEnabled;
+        ConfigEntry<float> mimicScrambleSeconds, mimicSpikiness, weightWhite, weightGreen, weightRed, weightBoss, weightLunar, weightOther;
+        ConfigEntry<string> mimicExclude;
 
         public bool DebugLog => debugLog.Value;
         public int ExtraSlots => extraSlots.Value;
         public int ExtraEquipmentSpawns => extraEquipmentSpawns.Value;
         public float MultishopChance => multishopChance.Value;
+        public bool MimicEnabled => mimicEnabled.Value;
+        public float MimicScrambleSeconds => mimicScrambleSeconds.Value;
+        public float MimicSpikiness => mimicSpikiness.Value;
+        public MimicWeights MimicWeights => new MimicWeights(weightWhite.Value, weightGreen.Value, weightRed.Value, weightBoss.Value, weightLunar.Value, weightOther.Value);
+        public string MimicExclude => mimicExclude.Value;
 
         public static Settings Bind(ConfigFile file)
         {
@@ -31,7 +40,29 @@ namespace TinkersRevived
             s.multishopChance = file.Bind(Artifact, "MultishopChance", 0.2f, new ConfigDescription(
                 "Chance that an extra equipment spawn is a multishop instead of a barrel. Host setting.",
                 new AcceptableValueRange<float>(0f, 1f)));
+
+            s.mimicEnabled = file.Bind(Mimic, "Enabled", false,
+                "Off: Mostly-Tame Mimic never drops and Mimics already held do nothing. Host setting.");
+            s.mimicScrambleSeconds = file.Bind(Mimic, "ScrambleSeconds", 15f, new ConfigDescription(
+                "Seconds between reshuffles of what each Mimic copies. Host setting.",
+                new AcceptableValueRange<float>(1f, 600f)));
+            s.mimicSpikiness = file.Bind(Mimic, "Spikiness", 0.8f, new ConfigDescription(
+                "How much of each tier is left out of a reshuffle: 0 keeps every item you own in the running, 1 keeps one item type per tier. Host setting.",
+                new AcceptableValueRange<float>(0f, 1f)));
+            s.weightWhite = BindWeight(file, "WeightWhite", 0.8f, "white (and void white)");
+            s.weightGreen = BindWeight(file, "WeightGreen", 0.2f, "green (and void green)");
+            s.weightRed = BindWeight(file, "WeightRed", 0.1f, "red (and void red)");
+            s.weightBoss = BindWeight(file, "WeightBoss", 0.05f, "boss (and void boss)");
+            s.weightLunar = BindWeight(file, "WeightLunar", 0.05f, "lunar");
+            s.weightOther = BindWeight(file, "WeightOther", 0f, "any other tier (food, cursed and so on)");
+            s.mimicExclude = file.Bind(Mimic, "Exclude", MimicRules.DefaultExcludeText,
+                "Internal item names Mimic never copies, comma-separated. Host setting.");
             return s;
         }
+
+        static ConfigEntry<float> BindWeight(ConfigFile file, string key, float value, string tier) =>
+            file.Bind(Mimic, key, value, new ConfigDescription(
+                $"How likely each Mimic copy is to come from a {tier} item, compared with the other weights. 0 never picks that tier. Host setting.",
+                new AcceptableValueRange<float>(0f, 1f)));
     }
 }

@@ -211,12 +211,27 @@ namespace ReviveTest
                 Check("the file has a [General] section", text.Contains("[General]"));
                 Check("the file has an [Artifact of Reconfiguration] section", text.Contains("[Artifact of Reconfiguration]"));
 
+                // Mostly-Tame Mimic
+                Check("the file has a [Mostly-Tame Mimic] section", text.Contains("[Mostly-Tame Mimic]"));
+                Check("Mimic Enabled defaults to false", s.MimicEnabled == false);
+                Check("Mimic ScrambleSeconds defaults to 15", s.MimicScrambleSeconds == 15f);
+                Check("Mimic Spikiness defaults to 0.8", s.MimicSpikiness == 0.8f);
+                Check("Mimic weights default to white 0.8, green 0.2, red 0.1, boss 0.05, lunar 0.05, other 0",
+                    s.MimicWeights.For(MimicTier.White) == 0.8f && s.MimicWeights.For(MimicTier.Green) == 0.2f && s.MimicWeights.For(MimicTier.Red) == 0.1f
+                    && s.MimicWeights.For(MimicTier.Boss) == 0.05f && s.MimicWeights.For(MimicTier.Lunar) == 0.05f && s.MimicWeights.For(MimicTier.Other) == 0f);
+                Check("Mimic Exclude defaults to MimicRules.DefaultExcludeText", s.MimicExclude == MimicRules.DefaultExcludeText);
+                foreach (var key in new[] { "Enabled", "ScrambleSeconds", "Spikiness", "WeightWhite", "WeightGreen", "WeightRed", "WeightBoss", "WeightLunar", "WeightOther", "Exclude" })
+                    Check("the Mimic section writes " + key, Regex.IsMatch(text, @"\[Mostly-Tame Mimic\][\s\S]*^" + key + " = ", RegexOptions.Multiline));
+
                 var path2 = Path.Combine(dir, "out-of-range.cfg");
-                File.WriteAllText(path2, "[Artifact of Reconfiguration]\nExtraSlots = 50\nExtraEquipmentSpawns = -4\nMultishopChance = 3\n");
+                File.WriteAllText(path2, "[Artifact of Reconfiguration]\nExtraSlots = 50\nExtraEquipmentSpawns = -4\nMultishopChance = 3\n"
+                    + "[Mostly-Tame Mimic]\nScrambleSeconds = 0\nSpikiness = 2\n");
                 var s2 = Settings.Bind(new ConfigFile(path2, true));
                 Check("ExtraSlots above 10 reads back as 10", s2.ExtraSlots == 10);
                 Check("ExtraEquipmentSpawns below 0 reads back as 0", s2.ExtraEquipmentSpawns == 0);
                 Check("MultishopChance above 1 reads back as 1", s2.MultishopChance == 1f);
+                Check("Mimic ScrambleSeconds below 1 reads back as 1", s2.MimicScrambleSeconds == 1f);
+                Check("Mimic Spikiness above 1 reads back as 1", s2.MimicSpikiness == 1f);
             }
             finally
             {
