@@ -224,15 +224,24 @@ namespace ReviveTest
                 foreach (var key in new[] { "Enabled", "ScrambleSeconds", "Spikiness", "WeightWhite", "WeightGreen", "WeightRed", "WeightBoss", "WeightLunar", "WeightOther", "Exclude" })
                     Check("the Mimic section writes " + key, Regex.IsMatch(text, @"\[Mostly-Tame Mimic\][\s\S]*^" + key + " = ", RegexOptions.Multiline));
 
+                // Scavenger's Rucksack
+                Check("the file has a [Scavengers Rucksack] section", text.Contains("[Scavengers Rucksack]"));
+                Check("Rucksack Enabled defaults to false", s.RucksackEnabled == false);
+                Check("Rucksack DropChance defaults to 0.05", s.RucksackDropChance == 0.05f);
+                foreach (var key in new[] { "Enabled", "DropChance" })
+                    Check("the Rucksack section writes " + key, Regex.IsMatch(text, @"\[Scavengers Rucksack\][\s\S]*^" + key + " = ", RegexOptions.Multiline));
+
                 var path2 = Path.Combine(dir, "out-of-range.cfg");
                 File.WriteAllText(path2, "[Artifact of Reconfiguration]\nExtraSlots = 50\nExtraEquipmentSpawns = -4\nMultishopChance = 3\n"
-                    + "[Mostly-Tame Mimic]\nScrambleSeconds = 0\nSpikiness = 2\n");
+                    + "[Mostly-Tame Mimic]\nScrambleSeconds = 0\nSpikiness = 2\n"
+                    + "[Scavengers Rucksack]\nDropChance = 2\n");
                 var s2 = Settings.Bind(new ConfigFile(path2, true));
                 Check("ExtraSlots above 10 reads back as 10", s2.ExtraSlots == 10);
                 Check("ExtraEquipmentSpawns below 0 reads back as 0", s2.ExtraEquipmentSpawns == 0);
                 Check("MultishopChance above 1 reads back as 1", s2.MultishopChance == 1f);
                 Check("Mimic ScrambleSeconds below 1 reads back as 1", s2.MimicScrambleSeconds == 1f);
                 Check("Mimic Spikiness above 1 reads back as 1", s2.MimicSpikiness == 1f);
+                Check("Rucksack DropChance above 1 reads back as 1", s2.RucksackDropChance == 1f);
             }
             finally
             {
