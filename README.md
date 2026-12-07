@@ -33,7 +33,7 @@ Needs TinkersSatchel 6.0.1 and the R2API modules listed in `manifest.json`. Put 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `[General] DebugLog` | false | One log line per event (slots given, extra barrels spawned) |
+| `[General] DebugLog` | false | One log line per event (slots given, equipment used up, extra barrels spawned) |
 | `[Artifact of Reconfiguration] ExtraSlots` | 2 | Extra equipment slots per player |
 | `[Artifact of Reconfiguration] ExtraEquipmentSpawns` | 3 | Extra equipment barrels or shops per player per stage |
 | `[Artifact of Reconfiguration] MultishopChance` | 0.2 | Chance an extra spawn is a multishop |
@@ -42,7 +42,14 @@ The artifact itself is turned on in the lobby, like any artifact.
 
 ## Log lines
 
-At startup: `Tinkers Revived 0.1.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered`. A line with "not applied" means the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.
+At startup: `Tinkers Revived 0.1.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`.
+
+Lines that mean something is off:
+- **"not applied"** (`Extra equipment slots`, `used-up equipment`, `extra barrels`): the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.
+- **`Art: missing <path>; placeholder used`**: TinkersSatchel's art moved. The game's mystery icon stands in.
+- **`TinkersSatchel's own version is back; ours stays off`**: a newer TinkersSatchel has its own artifact again, so this one does nothing.
+
+With `DebugLog` on: `Reconfiguration: gave 2 extra slots to a player`, `Reconfiguration: used up equipment <name>`, and each stage `Reconfiguration: spawned <n> of <wanted> extra equipment interactables`.
 
 It's free and comes as is, without warranty.
 

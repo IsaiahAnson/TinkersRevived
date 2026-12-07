@@ -150,7 +150,11 @@ namespace TinkersRevived
                 var inventory = body != null ? body.inventory : null; // the slot's own inventory field is private; it copies this one
                 if (inventory == null || !Rules.ShouldEmpty(IsActive, isPlayer, transforms)) return;
                 inventory.SetEquipment(in EquipmentState.empty, in location);
-                if (TinkersRevivedPlugin.Cfg.DebugLog) TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: used up equipment {index}");
+                if (TinkersRevivedPlugin.Cfg.DebugLog)
+                {
+                    var used = EquipmentCatalog.GetEquipmentDef(index);
+                    TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: used up equipment {(used != null ? used.name : index.ToString())}");
+                }
             }
             catch (Exception e)
             {
