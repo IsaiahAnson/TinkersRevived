@@ -31,3 +31,4 @@ Both scripts refuse to run while the game is open or from inside the Claude desk
 
 - Checklist: #14. Build: PR #13, offline checks 308 pass, 0 fail, 0 skip.
 - 2026-12-07, 4:56 AM: install armed with `-DebugLog -Enable "Mostly-Tame Mimic"`. It waits for the game to close, then copies 0.2.0 into `Revived Test` and turns the Mimic on there. Default not touched.
+- 5:32 AM: the game closed and 0.2.0 installed, `RESULT ok`: DLL and docs hashes match, `DebugLog = true` and `[Mostly-Tame Mimic] Enabled = true` set in that profile's config. Old copy backed up to `dist\backups\2026-12-07_05-32-04`. Not played yet.
