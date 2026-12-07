@@ -4,11 +4,12 @@ using HarmonyLib;
 using R2API;
 using RoR2;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace TinkersRevived
 {
     // Artifact of Reconfiguration on game 1.5 systems: extra equipment slots at run start (the hidden ExtraSlots item),
-    // and a player's equipment used up when it's used. All of it runs on the host.
+    // a player's equipment used up when it's used, and extra equipment barrels each stage. All of it runs on the host.
     public static class Reconfiguration
     {
         public const string NameToken = "TKREV_ARTIFACT_RECONFIG_NAME";
@@ -18,6 +19,9 @@ namespace TinkersRevived
         static bool steppedAside;
         static AccessTools.FieldRef<EquipmentSlot, EquipmentSlot.FireEquipmentResult> fireEquipmentResult;
         static bool reportedUseError;
+        static InteractableSpawnCard barrelCard, multishopCard;
+        static bool cardsLoaded, reportedSpawnError;
+        const int SpawnTries = 10;
 
         public static bool IsActive =>
             !steppedAside && Def != null && Def.artifactIndex != ArtifactIndex.None
@@ -48,6 +52,7 @@ namespace TinkersRevived
             if (Def == null) return;
             ArtifactCatalog.availability.CallWhenAvailable(CheckStepAside);
             Run.onPlayerFirstCreatedServer += OnPlayerFirstCreated;
+            SceneDirector.onPostPopulateSceneServer += OnScenePopulated;
             try
             {
                 fireEquipmentResult = AccessTools.FieldRefAccess<EquipmentSlot, EquipmentSlot.FireEquipmentResult>("fireEquipmentResult");
@@ -80,6 +85,55 @@ namespace TinkersRevived
             int extra = TinkersRevivedPlugin.Cfg.ExtraSlots;
             ExtraSlots.Grant(master.inventory, extra);
             if (TinkersRevivedPlugin.Cfg.DebugLog) TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: gave {extra} extra slots to a player");
+        }
+
+        // Host, after the scene director has placed the stage's interactables.
+        static void OnScenePopulated(SceneDirector director)
+        {
+            try
+            {
+                var sceneInfo = SceneInfo.instance;
+                if (!Rules.ShouldSpawnExtras(IsActive, DirectorCore.instance != null, sceneInfo != null && sceneInfo.groundNodes != null)) return;
+                if (!LoadCards()) return;
+
+                var run = Run.instance;
+                var rng = new Xoroshiro128Plus(run.stageRng.nextUlong); // SceneDirector.rng is private in 1.5
+                int wanted = Rules.ExtraSpawnCount(run.participatingPlayerCount, TinkersRevivedPlugin.Cfg.ExtraEquipmentSpawns);
+                int made = 0;
+                for (int n = 0; n < wanted; n++)
+                {
+                    var card = Rules.IsMultishop(rng.nextNormalizedFloat, TinkersRevivedPlugin.Cfg.MultishopChance) ? multishopCard : barrelCard;
+                    var placement = new DirectorPlacementRule { placementMode = DirectorPlacementRule.PlacementMode.Random };
+                    GameObject spawned = null;
+                    for (int tries = 0; tries < SpawnTries && spawned == null; tries++)
+                        spawned = DirectorCore.instance.TrySpawnObject(new DirectorSpawnRequest(card, placement, rng));
+                    if (spawned == null) continue;
+                    made++;
+                    var purchase = spawned.GetComponent<PurchaseInteraction>();
+                    if (purchase != null && Rules.NeedsManualScale(purchase.costType == CostTypeIndex.Money, purchase.automaticallyScaleCostWithDifficulty))
+                        purchase.Networkcost = run.GetDifficultyScaledCost(purchase.cost);
+                }
+                if (TinkersRevivedPlugin.Cfg.DebugLog)
+                    TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: spawned {made} of {wanted} extra equipment interactables");
+            }
+            catch (Exception e)
+            {
+                if (reportedSpawnError) return;
+                reportedSpawnError = true;
+                TinkersRevivedPlugin.Log.LogError($"Reconfiguration: extra barrels failed this stage; shown once: {e}");
+            }
+        }
+
+        // Loads both spawn cards once. False (and one log line) when either is missing.
+        static bool LoadCards()
+        {
+            if (cardsLoaded) return barrelCard != null && multishopCard != null;
+            cardsLoaded = true;
+            barrelCard = Addressables.LoadAssetAsync<InteractableSpawnCard>(AssetPaths.EquipmentBarrelCard).WaitForCompletion();
+            multishopCard = Addressables.LoadAssetAsync<InteractableSpawnCard>(AssetPaths.EquipmentMultishopCard).WaitForCompletion();
+            if (barrelCard != null && multishopCard != null) return true;
+            TinkersRevivedPlugin.Log.LogWarning("Reconfiguration: extra barrels not applied (spawn card missing)");
+            return false;
         }
 
         // Host. Runs inside EquipmentSlot.OnEquipmentExecuted, after the charge is spent and before the game's own

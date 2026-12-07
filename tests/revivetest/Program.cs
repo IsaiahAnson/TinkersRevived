@@ -19,7 +19,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact" };
+        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact", "barrels" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -59,6 +59,7 @@ namespace ReviveTest
                     case "art": ArtPaths(); break;
                     case "slots": Slots(); break;
                     case "artifact": ArtifactRules(); break;
+                    case "barrels": Barrels(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -402,6 +403,49 @@ namespace ReviveTest
                 m.DeclaringType.FullName == "ThinkInvisible.TinkersSatchel.Artifact" && HasString(m, "_RENDERED")
                 && m.Body.Instructions.Any(i => i.OpCode == Cil.OpCodes.Stfld && (i.Operand as Cecil.FieldReference)?.DeclaringType.FullName == "RoR2.ArtifactDef"
                                                && (i.Operand as Cecil.FieldReference)?.Name == "nameToken")));
+        }
+
+        // ---------- barrels: extra equipment barrels each stage ----------
+
+        static void Barrels()
+        {
+            Check("ShouldSpawnExtras: artifact on, director, ground nodes -> spawn", Rules.ShouldSpawnExtras(true, true, true));
+            Check("Review Focus 3: no director -> skip", !Rules.ShouldSpawnExtras(true, false, true));
+            Check("Review Focus 3: no ground nodes -> skip", !Rules.ShouldSpawnExtras(true, true, false));
+            Check("Review Focus 4: artifact off -> skip", !Rules.ShouldSpawnExtras(false, true, true));
+            Check("ExtraSpawnCount(2 players, 3 each) is 6", Rules.ExtraSpawnCount(2, 3) == 6);
+            Check("ExtraSpawnCount(0 players, 3 each) is 0", Rules.ExtraSpawnCount(0, 3) == 0);
+            Check("ExtraSpawnCount(2 players, -1 each) is 0", Rules.ExtraSpawnCount(2, -1) == 0);
+            Check("IsMultishop(0.1, 0.2) is true", Rules.IsMultishop(0.1f, 0.2f));
+            Check("IsMultishop(0.5, 0.2) is false", !Rules.IsMultishop(0.5f, 0.2f));
+            Check("IsMultishop(0, 0) is false: a chance of 0 never picks the multishop", !Rules.IsMultishop(0f, 0f));
+            Check("NeedsManualScale: money, not scaled by the game -> scale it", Rules.NeedsManualScale(true, false));
+            Check("NeedsManualScale: money the game already scales -> leave it", !Rules.NeedsManualScale(true, true));
+            Check("NeedsManualScale: not money -> leave it", !Rules.NeedsManualScale(false, false));
+
+            if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
+            Check("SceneDirector.onPostPopulateSceneServer is a static event of Action<SceneDirector>", FindType(RoR2Dll, "RoR2.SceneDirector")?.Events.Any(e =>
+                e.Name == "onPostPopulateSceneServer" && e.AddMethod.IsStatic && e.EventType.FullName == "System.Action`1<RoR2.SceneDirector>") == true);
+            Check("DirectorSpawnRequest(SpawnCard, DirectorPlacementRule, Xoroshiro128Plus) exists", FindType(RoR2Dll, "RoR2.DirectorSpawnRequest")?.Methods.Any(m =>
+                m.IsConstructor && m.IsPublic && m.Parameters.Select(p => p.ParameterType.FullName)
+                    .SequenceEqual(new[] { "RoR2.SpawnCard", "RoR2.DirectorPlacementRule", "Xoroshiro128Plus" })) == true);
+            Check("DirectorCore.TrySpawnObject(DirectorSpawnRequest) returns a GameObject", FindType(RoR2Dll, "RoR2.DirectorCore")?.Methods.Any(m =>
+                m.Name == "TrySpawnObject" && m.IsPublic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "RoR2.DirectorSpawnRequest"
+                && m.ReturnType.FullName == "UnityEngine.GameObject") == true);
+            var run = FindType(RoR2Dll, "RoR2.Run");
+            Check("Run.stageRng is a public field", run?.Fields.Any(f => f.Name == "stageRng" && f.IsPublic && f.FieldType.FullName == "Xoroshiro128Plus") == true);
+            Check("Run.GetDifficultyScaledCost(int) exists", run?.Methods.Any(m =>
+                m.Name == "GetDifficultyScaledCost" && m.IsPublic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "System.Int32") == true);
+            Check("Run.participatingPlayerCount exists", run?.Properties.Any(p => p.Name == "participatingPlayerCount" && p.GetMethod.IsPublic) == true);
+            var purchase = FindType(RoR2Dll, "RoR2.PurchaseInteraction");
+            foreach (var field in new[] { "costType", "cost", "automaticallyScaleCostWithDifficulty" })
+                Check("PurchaseInteraction has a public field " + field, purchase?.Fields.Any(f => f.Name == field && f.IsPublic) == true);
+            Check("PurchaseInteraction has a Networkcost property with a setter", purchase?.Properties.Any(p => p.Name == "Networkcost" && p.SetMethod != null) == true);
+            Check("SceneInfo.groundNodes is a property", FindType(RoR2Dll, "RoR2.SceneInfo")?.Properties.Any(p => p.Name == "groundNodes") == true);
+            // Xoroshiro128Plus lives in another of the game's assemblies: resolve it through the field's type.
+            var xoro = run?.Fields.FirstOrDefault(f => f.Name == "stageRng")?.FieldType.Resolve();
+            Check("Xoroshiro128Plus has nextUlong and nextNormalizedFloat", xoro != null
+                && xoro.Properties.Any(p => p.Name == "nextUlong") && xoro.Properties.Any(p => p.Name == "nextNormalizedFloat"));
         }
     }
 }
