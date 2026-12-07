@@ -19,7 +19,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact", "barrels" };
+        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact", "barrels", "mimic" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -60,6 +60,7 @@ namespace ReviveTest
                     case "slots": Slots(); break;
                     case "artifact": ArtifactRules(); break;
                     case "barrels": Barrels(); break;
+                    case "mimic": MimicMode(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
