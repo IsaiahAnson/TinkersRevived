@@ -10,3 +10,9 @@ Both scripts refuse to run while the game is open or from inside the Claude desk
 
 - `tools\make_test_profile.ps1`: copies the Default profile to `Revived Test`. `-Refresh` mirrors Default's plugins, patchers, config and `mods.yml` into an existing `Revived Test`, keeping Tinkers Revived's folder and config.
 - `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. It refuses Default unless `-AllowDefault` is passed.
+
+## Round 1: 0.1.0, solo on Revived Test
+
+- Checklist: #8. Build: PR #7, offline checks 133 pass, 0 fail, 0 skip.
+- 2026-12-06, 7:42 PM: `Revived Test` made from Default (189 plugin folders), 0.1.0 installed with `DebugLog = true`, both `RESULT ok`. Default not touched.
+- Result: not played yet.
