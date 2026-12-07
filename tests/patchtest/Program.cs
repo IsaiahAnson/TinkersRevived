@@ -24,7 +24,7 @@ namespace PatchTest
     public static partial class Program
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster", "visuals", "ideas" };
+        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster", "visuals", "ideas", "intent" };
 
         static int failures, skips;
         static readonly List<string> logs = new List<string>();
@@ -76,6 +76,7 @@ namespace PatchTest
                     case "gofaster": GoFasterMode(); break;
                     case "visuals": Visuals(); break;
                     case "ideas": Ideas(); break;
+                    case "intent": Intent(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -817,9 +818,9 @@ namespace PatchTest
                 var deferred = new HashSet<Cecil.MethodDefinition>();
                 var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached, deferred);
                 string Owner(Cecil.MethodDefinition d) { var t = d.DeclaringType; while (t.DeclaringType != null) t = t.DeclaringType; return t.Name; }
-                Check("loadpath: the thirteen run-start changes each hand one step to FirstRunStart.Then (the Anti-Air quotes two: their text and their patch), and nothing else does",
+                Check("loadpath: the fifteen run-start changes each hand one step to FirstRunStart.Then (the Anti-Air quotes two: their text and their patch), and nothing else does",
                     deferred.Select(Owner).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "AntiAirDeathQuotes", "AntiAirDeathQuotes", "BrokenDroneEffects", "ChestplateMaterial",
-                        "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad", "PackBoxClosedIcon", "PackBoxGhost", "RerollStagePrice", "SpeedispenserTopUp", "TauntVisuals" }));
+                        "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad", "NautilusExactSelfHit", "PackBoxClosedIcon", "PackBoxGhost", "PinballPhaseRound", "RerollStagePrice", "SpeedispenserTopUp", "TauntVisuals" }));
                 var later = UnityReach(m, deferred, new HashSet<Cecil.MethodDefinition>());
                 Check("loadpath: the broken drone effects' Unity work is in that run-start step (so the deferral is what keeps it off the load path)",
                     later.Any(x => x.StartsWith("BrokenDroneEffects.Build:") && x.Contains("AddComponent")));
@@ -835,7 +836,7 @@ namespace PatchTest
                     adder?.BaseType?.FullName == "UnityEngine.MonoBehaviour"
                     && Calls(awake).Any(c => c.Name == "Instantiate") && Calls(awake).Any(c => c.Name == "get_scene") && Calls(awake).Any(c => c.Name == "IsValid"));
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
-                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon",
+                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "NautilusExactSelfHit", "PinballPhaseRound", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon",
                     "RerollStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply")))
                     && reached.Any(r => r.DeclaringType.Name == "AntiAirDeathQuotes" && r.Name == "Text"));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
@@ -862,6 +863,12 @@ namespace PatchTest
                         && r.Name != "Apply" && r.Name != "Text" && r.Name != ".cctor"));
                 Check("loadpath: the preview's asset step (the blueprint's blob light) is in its run-start step; its per-frame copy runs from its hook",
                     later.Any(x => x.StartsWith("PackBoxGhost.BlobLight:") && x.Contains("get_transform")));
+                Check("loadpath: the two author-intent changes' patch steps, hooks and Unity answers aren't on the load path",
+                    !reached.Any(r => (r.DeclaringType.Name == "NautilusExactSelfHit" || r.DeclaringType.Name == "PinballPhaseRound" || r.DeclaringType.Name == "FirstHit")
+                        && r.Name != "Apply" && r.Name != ".cctor"));
+                Check("loadpath: the walk sees Phase Round's hit listener as Unity work (control for the check above)",
+                    UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.PinballPhaseRound"), "UnityListen") },
+                        new HashSet<Cecil.MethodDefinition>()).Any(x => x.Contains("AddListener")));
                 Check("loadpath: the broken drone effects' build steps (prefab lookup, copy, sparks, asset load) aren't on the load path",
                     !reached.Any(r => r.DeclaringType.Name == "BrokenDroneEffects" && r.Name != "Apply"));
                 var control = UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.TauntStaleTarget"), "ClearIfStale") }, new HashSet<Cecil.MethodDefinition>());

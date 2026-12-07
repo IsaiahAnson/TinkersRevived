@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7 (not published)
+
+Two more unfinished parts in section `5. Unfinished item parts`, each on by default and set up at the first run start. 0.2.3 looked at both and left them as they were; Mentalize's call is to keep each item as its author meant it and to change only what doesn't work that way, so 0.2.7 changes both. Host only. Offline checks only; not tested in game yet.
+
+- Nautilus Protocol: its text says the pinged ally takes 50% of its maximum health. TinkersSatchel doubles the self-hit to cancel the game's halving of damage between allies, but the hit also went through the drone's own damage sum: its damage items (Crowbar, Focus Crystal and the like, which Engineer turrets copy from their owner) and debuffs on it made it bigger, so an itemed drone could lose far more than half, or die. The self-hit is no longer doubled and carries the game's own flag for exact damage, so the drone takes exactly 50% of its full health (health plus shield). The drone is still the attacker, and the blast on enemies is unchanged (`NautilusExactSelfHit`, #26).
+- Pinball Wizard on Commando's Phase Round: the author's own note says Pinball doesn't work with Phase Round. The round never bounced; it only got Pinball's melee roll. Now the first enemy each Phase Round passes through starts Pinball's bullet bounces, the same as a bullet's hit, with TinkersSatchel's own numbers and projectile blacklist, and the melee ball no longer rolls for that round (`PinballPhaseRound`, #27).
+- 0.2.3's note that both were left as they are no longer holds.
+
 ## 0.2.6 (not published)
 
 Four ideas TinkersSatchel's author noted in its code but didn't build, in the new section `8. Optional ideas`. Each changes how something plays or looks, so each is off by default; turn one on in the settings file with the game closed. Each is set up at the first run start. Offline checks only; not tested in game yet.
