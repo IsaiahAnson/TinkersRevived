@@ -117,6 +117,25 @@ namespace ReviveTest
             Check("MimicItem.OnRuleBook calls ItemMask.Remove", mimicItem?.Methods.FirstOrDefault(m => m.Name == "OnRuleBook")?.Body.Instructions
                 .Any(i => CalledName(i) == "Remove" && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.ItemMask") == true);
 
+            // ---------- the copier (built plugin) ----------
+            var copier = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.MimicCopier") : null;
+            Check("built plugin has TinkersRevived.MimicCopier", copier != null);
+            Check("MimicCopier.Reshuffle applies its changes through Inventory.InventoryChangedHandler (one change event)",
+                CodeOf(copier, "Reshuffle").Any(i => CalledName(i) == "InventoryChangedHandler"));
+            var permanent = new[] { "GiveItemPermanent", "RemoveItemPermanent", "GiveItem" };
+            Check("MimicCopier and MimicItem never touch permanent items", copier != null && mimicItem != null
+                && !AllMethods(copier).Concat(AllMethods(mimicItem)).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                    .Any(i => permanent.Contains(CalledName(i)) && (i.Operand as Cecil.MethodReference)?.DeclaringType.FullName == "RoR2.Inventory"));
+            Check("Review Focus 1: MimicCopier.OnChanged never gives or removes items (it only sets a flag)", copier != null
+                && CodeOf(copier, "OnChanged").Any() && !CodeOf(copier, "OnChanged").Any(i => CalledName(i) == "GiveItemChanneled" || CalledName(i) == "RemoveItemChanneled"));
+            Check("Review Focus 3: MimicCopier.FixedUpdate calls TearDown", CodeOf(copier, "FixedUpdate").Any(i => CalledName(i) == "TearDown"));
+            Check("Review Focus 5: MimicCopier.FixedUpdate checks NetworkServer.active", CodeOf(copier, "FixedUpdate").Any(IsServerCheck));
+            Check("Review Focus 5: MimicItem.OnAnyInventoryChanged checks NetworkServer.active", CodeOf(mimicItem, "OnAnyInventoryChanged").Any(IsServerCheck));
+            Check("MimicItem.OnAnyInventoryChanged adds a MimicCopier", CodeOf(mimicItem, "OnAnyInventoryChanged").Any(i =>
+                CalledName(i) == "AddComponent" && (i.Operand as Cecil.GenericInstanceMethod)?.GenericArguments.Any(a => a.Name == "MimicCopier") == true));
+            foreach (var name in new[] { "FixedUpdate", "OnChanged", "Reshuffle" })
+                Check($"MimicCopier.{name} catches its own errors", copier?.Methods.FirstOrDefault(m => m.Name == name)?.Body.HasExceptionHandlers == true);
+
             // ---------- game facts (RoR2.dll) ----------
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
             var tier = FindType(RoR2Dll, "RoR2.ItemTier");
@@ -166,6 +185,44 @@ namespace ReviveTest
             Check("ItemCatalog.availability is a public static field", catalog?.Fields.Any(f => f.Name == "availability" && f.IsPublic && f.IsStatic) == true);
             foreach (var (field, type) in new[] { ("pickupModelPrefab", "UnityEngine.GameObject"), ("pickupIconSprite", "UnityEngine.Sprite") })
                 Check($"ItemDef.{field} is a public {type} field", itemDef?.Fields.Any(f => f.Name == field && f.IsPublic && f.FieldType.FullName == type) == true);
+
+            // The Inventory API the copier uses.
+            var inventory = FindType(RoR2Dll, "RoR2.Inventory");
+            foreach (var (name, args) in new[] {
+                ("GiveItemChanneled", new[] { "RoR2.ItemIndex", "System.Int32" }), ("RemoveItemChanneled", new[] { "RoR2.ItemIndex", "System.Int32" }),
+                ("GetItemCountPermanent", new[] { "RoR2.ItemIndex" }), ("GetItemCountChanneled", new[] { "RoR2.ItemIndex" }),
+                ("GetItemCountEffective", new[] { "RoR2.ItemDef" }), ("InventoryChangedHandler", new[] { "System.Action`1<RoR2.Inventory>" }) })
+                Check($"Inventory.{name}({string.Join(", ", args)}) is public", inventory?.Methods.Any(m => m.Name == name && m.IsPublic && !m.IsStatic
+                    && m.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(args)) == true);
+            Check("Inventory.onInventoryChanged is an instance event of Action", inventory?.Events.Any(e => e.Name == "onInventoryChanged"
+                && !e.AddMethod.IsStatic && e.AddMethod.IsPublic && e.EventType.FullName == "System.Action") == true);
+            Check("Inventory.onInventoryChangedGlobal is a static event of Action<Inventory>", inventory?.Events.Any(e => e.Name == "onInventoryChangedGlobal"
+                && e.AddMethod.IsStatic && e.AddMethod.IsPublic && e.EventType.FullName == "System.Action`1<RoR2.Inventory>") == true);
+            Check("Inventory.itemAcquisitionOrder is a public readonly List<ItemIndex>", inventory?.Fields.Any(f => f.Name == "itemAcquisitionOrder"
+                && f.IsPublic && f.IsInitOnly && f.FieldType.FullName == "System.Collections.Generic.List`1<RoR2.ItemIndex>") == true);
+            var handler = inventory?.Methods.FirstOrDefault(m => m.Name == "InventoryChangedHandler" && m.HasBody);
+            Check("Inventory.InventoryChangedHandler wraps the change in an InventoryChangeScope (one change event per call)", handler != null
+                && (handler.Body.Variables.Any(v => v.VariableType.Name.Contains("InventoryChangeScope"))
+                    || handler.Body.Instructions.Any(i => (i.Operand as Cecil.MemberReference)?.DeclaringType?.Name.Contains("InventoryChangeScope") == true)));
+            var handle = inventory?.Methods.FirstOrDefault(m => m.Name == "HandleInventoryChanged" && m.HasBody)?.Body.Instructions;
+            Check("Inventory.HandleInventoryChanged fires onInventoryChanged and onInventoryChangedGlobal", handle != null
+                && handle.Any(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "onInventoryChanged")
+                && handle.Any(i => i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "onInventoryChangedGlobal"));
+            var xoro = run?.Fields.FirstOrDefault(f => f.Name == "stageRng")?.FieldType.Resolve();
+            Check("Xoroshiro128Plus has RangeInt(int, int) and nextNormalizedFloat", xoro != null
+                && xoro.Methods.Any(m => m.Name == "RangeInt" && m.Parameters.Count == 2 && m.Parameters.All(p => p.ParameterType.FullName == "System.Int32"))
+                && xoro.Properties.Any(p => p.Name == "nextNormalizedFloat"));
         }
+
+        // A type's methods with those of its compiler-generated nested types (lambdas, local functions).
+        static IEnumerable<Cecil.MethodDefinition> AllMethods(Cecil.TypeDefinition type) =>
+            type == null ? Enumerable.Empty<Cecil.MethodDefinition>() : type.Methods.Concat(type.NestedTypes.SelectMany(AllMethods));
+
+        // The code of one method plus the lambdas and local functions written inside it (named "<Method>...").
+        static IEnumerable<Cil.Instruction> CodeOf(Cecil.TypeDefinition type, string method) =>
+            AllMethods(type).Where(m => m.HasBody && (m.Name == method || m.Name.StartsWith("<" + method + ">"))).SelectMany(m => m.Body.Instructions);
+
+        static bool IsServerCheck(Cil.Instruction i) =>
+            CalledName(i) == "get_active" && (i.Operand as Cecil.MethodReference)?.DeclaringType.Name == "NetworkServer";
     }
 }

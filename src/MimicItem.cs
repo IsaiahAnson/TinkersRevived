@@ -90,11 +90,16 @@ namespace TinkersRevived
             catch (Exception e) { ReportOnce(ref reportedRuleBookError, "drop removal", e); }
         }
 
+        // Host only: an inventory that now holds Mimics gets a copier, unless it has a working one already.
+        // A copier that tore itself down this frame is disabled and on its way out, so it doesn't count.
         static void OnAnyInventoryChanged(Inventory inventory)
         {
             try
             {
-                if (!NetworkServer.active) return;
+                if (!NetworkServer.active || inventory == null || !IsOn || inventory.GetItemCountEffective(Def) <= 0) return;
+                foreach (var existing in inventory.GetComponents<MimicCopier>())
+                    if (existing.enabled) return;
+                inventory.gameObject.AddComponent<MimicCopier>();
             }
             catch (Exception e) { ReportOnce(ref reportedInventoryError, "inventory check", e); }
         }
