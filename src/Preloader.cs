@@ -94,6 +94,7 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.TauntVisuals) Guarded("Taunt visuals", () => TauntVisuals.Apply(h, mod, GameAssembly()));
             if (plan.ChestplateMaterial) Guarded("Chestplate material", () => ChestplateMaterial.Apply(h, mod, GameAssembly()));
             if (plan.PackBoxClosedIcon) Guarded("Cardboard Box icon", () => PackBoxClosedIcon.Apply(h, mod, GameAssembly()));
+            if (plan.NewSurvivorDisplays) Guarded("Item displays on newer survivors", () => ItemDisplays.Apply(h, mod, GameAssembly()));
             if (plan.RecombobulatorStagePrice) Guarded("Recombobulator stage price", () => RerollStagePrice.Apply(h, mod, GameAssembly()));
             if (plan.SpeedispenserTopUp) Guarded("Speedispenser top-up", () => SpeedispenserTopUp.Apply(h, mod, GameAssembly()));
             // The quotes' text goes in on every PC, so a client can show the quote its host picked.
@@ -147,7 +148,7 @@ namespace TinkersSatchelUnofficialPatch
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
             HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects, NautilusExactSelfHit, PinballPhaseRound,
-            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon,
+            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon, NewSurvivorDisplays,
             RecombobulatorStagePrice, SpeedispenserTopUp, AntiAirDeathQuotes, PackBoxGhost;
         public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
@@ -185,6 +186,7 @@ namespace TinkersSatchelUnofficialPatch
             p.TauntVisuals = s.TauntVisuals;
             p.ChestplateMaterial = s.ChestplateMaterial;
             p.PackBoxClosedIcon = s.PackBoxClosedIcon;
+            p.NewSurvivorDisplays = s.NewSurvivorDisplays;
             // Optional ideas, off by default: CompatShield has none of them.
             p.RecombobulatorStagePrice = s.RecombobulatorStagePrice;
             p.SpeedispenserTopUp = s.SpeedispenserTopUp;

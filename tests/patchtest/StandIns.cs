@@ -234,7 +234,7 @@ namespace ThinkInvisible.TinkersSatchel
         internal static bool globalStatsDirty, globalDropsDirty, globalLanguageDirty;
     }
 
-    public class TinkersSatchelPlugin
+    public partial class TinkersSatchelPlugin
     {
         public static int OriginalRan;
         [MethodImpl(MethodImplOptions.NoInlining)]

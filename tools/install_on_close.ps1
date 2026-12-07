@@ -4,17 +4,22 @@ in the same layout a mod manager uses for a release zip:
   BepInEx\patchers\<Folder>\TinkersSatchelUnofficialPatch.dll
   BepInEx\plugins\<Folder>\manifest.json, README.md, CHANGELOG.md
 mods.yml is not touched, so the manager does not list it (BepInEx still loads the patcher).
-Nothing else in the profile changes: no other mod's files and no config file.
+Nothing else in the profile changes: no other mod's files and no config file, except the
+folders named in -RemovePluginFolder.
 
 Run it outside the Claude desktop package, or the files land in Claude's private copy of AppData:
   Invoke-CimMethod Win32_Process Create with
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_on_close.ps1 -ProfileName "Default"
+-ProfileName "Displays Test" installs to that test profile instead.
+-RemovePluginFolder "A,B" removes BepInEx\plugins\A and \B in the same install (a test helper this
+install replaces). Each is copied to dist\backups\<time>\removed-plugins first and checked file by file.
 -DryRun runs the checks now, without waiting or copying.
 Log: dist\install.log; the run's last line is "RESULT ok" or "RESULT failed: <why>".
 #>
 param(
     [string]$ProfileName = "Default",
     [string]$Folder = "Mentalize-TinkersSatchel_Unofficial_Patch",
+    [string[]]$RemovePluginFolder = @(),
     [double]$MaxHours = 12,
     [switch]$DryRun
 )
@@ -49,6 +54,14 @@ try {
     $patcherDir = Join-Path $profileDir "BepInEx\patchers\$Folder"
     $pluginDir = Join-Path $profileDir "BepInEx\plugins\$Folder"
 
+    # Plugin folders to remove in the same install: plain folder names only, never this patch's own.
+    $removeNames = @($RemovePluginFolder | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($rn in $removeNames) {
+        if ($rn -match '[\\/:*?"<>|]' -or $rn -eq "." -or $rn -eq "..") { throw "not a plain folder name: $rn" }
+        if ($rn -eq $Folder) { throw "won't remove this patch's own folder: $rn" }
+    }
+    $removeDirs = @($removeNames | ForEach-Object { Join-Path $profileDir "BepInEx\plugins\$_" })
+
     function Assert-Fresh {
         $sources = @(Get-ChildItem -LiteralPath (Join-Path $repo "src") -Filter *.cs) + @(Get-Item -LiteralPath (Join-Path $repo "TinkersSatchelUnofficialPatch.csproj"))
         $newest = ($sources | Measure-Object -Property LastWriteTime -Maximum).Maximum
@@ -76,6 +89,9 @@ try {
 
     if ($DryRun) {
         Write-Log "would copy the DLL to $patcherDir and the docs to $pluginDir"
+        foreach ($rd in $removeDirs) {
+            Write-Log $(if (Test-Path -LiteralPath $rd) { "would back up and remove $rd (" + @(Get-ChildItem -LiteralPath $rd -Recurse -File).Count + " files)" } else { "nothing to remove at $rd" })
+        }
         Write-Log "RESULT dry run ok"
         exit 0
     }
@@ -121,6 +137,24 @@ try {
         if ((Get-FileHash -LiteralPath $src).Hash -ne (Get-FileHash -LiteralPath $dst).Hash) { throw "copy does not match: $dst" }
     }
     Write-Log ("installed: " + $checks[$dll] + " (" + (Get-Item -LiteralPath $dll).Length + " bytes) and 3 docs in $pluginDir, all hashes match")
+
+    # Removed last, after the patch is in place; each folder is backed up and checked file by file first.
+    foreach ($rd in $removeDirs) {
+        if (-not (Test-Path -LiteralPath $rd)) { Write-Log "nothing to remove at $rd"; continue }
+        $bakRoot = Join-Path $repo "dist\backups\$stamp\removed-plugins"
+        New-Item -ItemType Directory -Force -Path $bakRoot | Out-Null
+        Copy-Item -LiteralPath $rd -Destination $bakRoot -Recurse -Force
+        $copy = Join-Path $bakRoot (Split-Path -Leaf $rd)
+        $files = @(Get-ChildItem -LiteralPath $rd -Recurse -File)
+        foreach ($f in $files) {
+            $rel = $f.FullName.Substring($rd.Length).TrimStart("\")
+            $b = Join-Path $copy $rel
+            if (-not (Test-Path -LiteralPath $b) -or (Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath $b).Hash) { throw "backup of $rd does not match at $rel; nothing removed" }
+        }
+        Remove-Item -LiteralPath $rd -Recurse -Force
+        if (Test-Path -LiteralPath $rd) { throw "could not remove $rd" }
+        Write-Log ("removed $rd (" + $files.Count + " files; backup in $copy)")
+    }
     Write-Log "RESULT ok"
     exit 0
 }
