@@ -84,7 +84,7 @@ namespace RoR2
         }
     }
 
-    public class PurchaseInteraction
+    public partial class PurchaseInteraction
     {
         public int cost = 25;
         public PurchaseEvent onPurchase = new PurchaseEvent();
@@ -108,7 +108,7 @@ namespace RoR2
         }
     }
 
-    public class EquipmentSlot
+    public partial class EquipmentSlot
     {
         public Interactor Activator;
         public PurchaseInteraction Target;

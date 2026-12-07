@@ -14,7 +14,7 @@ namespace RoR2
 
     public class NetworkRuleBook { }
 
-    public class Run
+    public partial class Run
     {
         public static Run instance { get; set; }
         public static event Action<Run> onRunStartGlobal;
@@ -40,7 +40,7 @@ namespace RoR2
     }
     public class Inventory { }
 
-    public class CharacterBody
+    public partial class CharacterBody
     {
         public HealthComponent healthComponent { get; set; } = new HealthComponent();
         public Inventory inventory { get; set; }
@@ -105,9 +105,9 @@ namespace RoR2
         public void RunRecharge(float dt, bool ignoreRechargeRate) { LastDt = dt; }
     }
 
-    public class DamageReport { public CharacterMaster attackerMaster; }
+    public partial class DamageReport { public CharacterMaster attackerMaster; }
 
-    public static class Language
+    public partial class Language
     {
         public static string currentLanguageName { get; set; } = "en";
         public static int Calls;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.6 (not published)
+
+Four ideas TinkersSatchel's author noted in its code but didn't build, in the new section `8. Optional ideas`. Each changes how something plays or looks, so each is off by default; turn one on in the settings file with the game closed. Each is set up at the first run start. Offline checks only; not tested in game yet.
+
+- Quantum Recombobulator: a reroll prices the new interactable at the run's difficulty at that moment, so late in a stage it costs more than the stage's own chests. On, a rerolled interactable gets the price the rest of the stage has (the difficulty when the stage began), and so do a rerolled multishop's terminals (`RecombobulatorStagePrice`, #36). Host only.
+- Engineer's Speedispenser: while you have its speed boost, the dispenser won't give another. On, using it then starts the boost over at 15 s for the part of a charge you used up, at least 0.1 of a charge, and the prompt says "Top up speed boost" (`SpeedispenserTopUp`, #38). The host works out the cost and gives the boost; each PC's own setting decides whether its player sees the prompt.
+- Artifact of Suppression: a player who dies in the air gets one of the game's ordinary death quotes. On, with the artifact on, such a death gets one of three quotes of its own, in chat and on the game-over screen; the game's special quotes stay (`AntiAirDeathQuotes`, #40). The host picks the quote. The three lines are added to the game's text on every PC with this patch, whatever its setting, so each PC can show the host's pick.
+- Cardboard Box: while placing what the box holds, only a floating arrow shows where it will land. On, a see-through copy of it stands at the landing spot in the game's Engineer blueprint look, red when it can't be placed (`PackBoxGhost`, #35). Visuals only, for the PC's own player. It needs `RemovedHookReplacements`, which loads the box, and turns itself off with one line without it.
+
 ## 0.2.5 (not published)
 
 Three small visuals in the new section `7. Missing visuals`, each on by default, set up at the first run start, and made only from the game's own assets. Visuals only, every PC. Offline checks only; not tested in game yet.
