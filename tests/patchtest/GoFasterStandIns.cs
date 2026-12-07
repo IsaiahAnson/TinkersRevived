@@ -45,7 +45,11 @@ namespace RoR2
     using System;
     using UnityEngine;
 
-    public class BuffDef { }
+    public class BuffDef
+    {
+        public Sprite iconSprite;
+        public Color buffColor = new Color(1f, 1f, 1f, 1f);
+    }
 
     public static class DLC3Content
     {

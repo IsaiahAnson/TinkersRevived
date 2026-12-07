@@ -89,6 +89,9 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.GoFasterHuntressBlink || plan.GoFasterSurvivorBoosts)
                 Guarded("Go Faster", () => GoFasterBoosts.Apply(h, mod, GameAssembly(), plan.GoFasterHuntressBlink, plan.GoFasterSurvivorBoosts));
             if (plan.GoFasterIceWallLaunchPad) Guarded("Ice Wall launch pad", () => IceWallLaunchPad.Apply(h, mod, GameAssembly()));
+            if (plan.TauntVisuals) Guarded("Taunt visuals", () => TauntVisuals.Apply(h, mod, GameAssembly()));
+            if (plan.ChestplateMaterial) Guarded("Chestplate material", () => ChestplateMaterial.Apply(h, mod, GameAssembly()));
+            if (plan.PackBoxClosedIcon) Guarded("Cardboard Box icon", () => PackBoxClosedIcon.Apply(h, mod, GameAssembly()));
         }
 
         // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
@@ -136,7 +139,7 @@ namespace TinkersSatchelUnofficialPatch
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
             HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects,
-            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad;
+            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon;
         public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
 
@@ -168,6 +171,9 @@ namespace TinkersSatchelUnofficialPatch
             p.GoFasterSurvivorBoosts = s.GoFasterSurvivorBoosts;
             p.GoFasterIceWallLaunchPad = s.GoFasterIceWallLaunchPad;
             p.GoFasterFracs = new Dictionary<string, float>(s.Fracs);
+            p.TauntVisuals = s.TauntVisuals;
+            p.ChestplateMaterial = s.ChestplateMaterial;
+            p.PackBoxClosedIcon = s.PackBoxClosedIcon;
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;
@@ -176,6 +182,12 @@ namespace TinkersSatchelUnofficialPatch
             // Unstable Bomb's replacement switches on when this patch's hook guard skips the bomb's old hook.
             if (p.RemovedHookReplacements && !p.SkipOutdatedHooks)
                 p.StepAside.Add("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks, which is off or left to CompatShield, so Unstable Bomb keeps its old zone behaviour this launch");
+            // The closed-box drawing is shown by the Cardboard Box replacement; without it the box can't load on game 1.5.x.
+            if (p.PackBoxClosedIcon && !p.RemovedHookReplacements)
+            {
+                p.PackBoxClosedIcon = false;
+                p.StepAside.Add("PackBoxClosedIcon is shown through this patch's Cardboard Box replacement, which is off this launch, so it is off too");
+            }
             return p;
         }
 

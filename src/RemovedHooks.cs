@@ -419,14 +419,17 @@ namespace TinkersSatchelUnofficialPatch
                 if (!Alive(body)) return;
                 var tracker = GetComponent(body, pbTracker);
                 var packed = Alive(tracker) && Alive(pbPacked.Get(tracker));
-                var closed = (pbClosed.Get(item) as Sprite)?.texture;
-                if (!closed) return;
+                var own = (pbClosed.Get(item) as Sprite)?.texture;
+                if (!own) return;
+                // PackBoxClosedIcon's drawing (the box over the equipment background) when it's there, else TinkersSatchel's own.
+                var drawn = PackBoxClosedIcon.Shown;
+                var closed = drawn ? drawn : own;
                 var current = pbTexture.Get(image) as Texture;
                 if (packed)
                 {
                     if (current != closed) pbTexture.Set(image, closed);
                 }
-                else if (current == closed)
+                else if (current == closed || current == own)
                 {
                     // Fallback only: game 1.5.1's HUD writes the open box again every frame before this runs (AsyncRawImage), so
                     // this fires only on a HUD that doesn't, which would otherwise keep showing the closed box.

@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.4). Not published anywhere.
+**Status:** private test build (0.2.5). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -115,6 +115,16 @@ Go-Faster Stripes boosts a list of utility skills it knows by name, and gives ev
 
 Tested: offline checks only; not tested in game yet.
 
+**Missing visuals** (since 0.2.5)
+Three small visuals TinkersSatchel 6.0.1 left plain or rough. Each has its own setting in section `7. Missing visuals`, is set up at the first run start, and uses only the game's own icons, effects and materials. Visuals only: nothing about the items' effects or numbers changes. Who needs it: every PC, because each PC draws its own HUD and effects.
+- **Taunt.** Macho Moustache, Engineer's Chaff and the Bulwark Drone taunt enemies with a debuff that shows the game's plain white crossed-swords icon, and a taunted enemy has no marker. What this changes: the debuff shows the game's War Cry face in orange-red, and each taunted body gets a copy of Merc's Expose ring in the same orange-red (its dark backdrop as it is) while the debuff lasts. The ring comes and goes through the game's own temporary-effect update, the way Expose does, and is sized to each body. Each PC shows it from the debuff the host already syncs, so there's nothing new on the network. Turn it off: `TauntVisuals = false`.
+- **Chestplate.** Its plate uses the game's small-chest material, which forces shiny spots onto it. What this changes: the plate gets a copy of that material with the forced shine off. The game's own chests are left as they are. Turn it off: `ChestplateMaterial = false`.
+- **Cardboard Box.** While the box holds something, the equipment slot shows a closed-box picture with no background, so it doesn't look like an equipment icon. What this changes: the picture is drawn once over the game's equipment background, at the open-box icon's size, and the slot shows that. The boxed ally's card keeps TinkersSatchel's own picture. It is shown through the Cardboard Box replacement above, so it needs `RemovedHookReplacements` and turns itself off (with a log line) without it. Turn it off: `PackBoxClosedIcon = false`.
+
+Looked at, nothing changed: Spare Drone Parts on the Bulwark Drone. TinkersSatchel 6.0.1 already has display rules for it; round 3 checks that the part shows.
+
+Tested: offline checks only; not tested in game yet.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -138,11 +148,15 @@ Tested: offline checks only; not tested in game yet.
 | `GoFasterIceWallLaunchPad` | false | Artificer's Ice Wall pillars launch players instead of teleporting her, while she holds Go-Faster Stripes. Every PC. |
 | `RailgunnerConcussionFrac` and ten more numbers | 0.5, 0.35 for `SeekerSojournFrac` and `SeekerReprieveFrac`, 0.25 for `FalseSonMeridiansWillFrac` | One number per boosted skill in section `6. Go Faster`, in 1 + BuffFrac x number x stacks. 0 turns that skill's boost off. |
 | `IceWallLaunchFrac` | 0.5 | How much the launch pad grows per stack after the first (capped at double). Only with `GoFasterIceWallLaunchPad`. |
+| `TauntVisuals` | true | The Taunt debuff shows the game's War Cry face in orange-red, and each taunted body gets an orange-red copy of Merc's Expose ring while it lasts. Every PC. |
+| `ChestplateMaterial` | true | Chestplate's plate gets a copy of the game's small-chest material with the forced shine off. Every PC. |
+| `PackBoxClosedIcon` | true | Cardboard Box's closed-box picture in the equipment slot is drawn over the game's equipment background. Needs `RemovedHookReplacements`. Every PC. |
 
 ## What it doesn't do
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
+- It adds no art of its own. The visuals in section `7. Missing visuals` reuse the game's own icons, effects and materials.
 - It doesn't change TinkersSatchel's settings or turn items on; that stays in TinkersSatchel's config. The numbers it changes are Wrangler's recharge (`WranglerRechargeBoost`), Go-Faster Stripes' REX launch (`GoFasterRexLaunch`) and Go-Faster Stripes on the newer survivors and Artificer (section `6. Go Faster`), each with its own setting.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
@@ -154,6 +168,8 @@ Tested: offline checks only; not tested in game yet.
 - **Go-Faster Stripes on the newer survivors.** The eleven boosts and their numbers are Mentalize's call for our pack, not TinkersSatchel's; set `GoFasterSurvivorBoosts = false` for TinkersSatchel's generic buff. Operator's drone-grab speed isn't boosted, only the leap and glide. The Ice Wall launch pad sizes itself to the pillar's colliders.
 - **Defibrillator and Corpsebloom.** Corpsebloom holds heals back and pays them out over time. Defibrillator's crit is rolled before that, so a crit's extra healing is paid out too, but the paid-out heal shows in the normal heal color.
 - **The HUD replacements (Pack Box, Go Faster)** run on the game's HUD every frame while the item is installed. They do nothing when no one holds the item.
+- **The taunt colour** (orange-red) was picked so the ring doesn't read as Expose's blue "takes more damage" ring. The ring is Merc's Expose shape, so a taunted enemy that is also Exposed shows both rings.
+- **The Cardboard Box picture** is the 128 px closed-box sprite scaled up onto the 256 px background, so it looks a little softer than the open-box icon. A sharp one would need new art.
 
 ## Install
 
@@ -183,6 +199,7 @@ In the log, look for `[TinkersSatchel Unofficial Patch]`. When it works, you'll 
 - `Taunt stale target: ...`, at the first run start
 - `Go Faster: Huntress's Blink and Phase Blink count as handled ...` and `Go Faster survivor boosts: ... now get their own boost; 16 skill defs count as handled`, at the first run start
 - `Ice Wall launch pad: ...`, at the first run start, only with `GoFasterIceWallLaunchPad = true`
+- `Taunt visuals: the Taunt debuff shows the War Cry face in the taunt colour, and each taunted enemy gets a ring in that colour`, `Chestplate material: ...` and `Cardboard Box icon: the closed-box icon in the equipment slot is drawn over the game's equipment background`, at the first run start
 
 A line with "not applied" means your TinkersSatchel or game isn't the version this patch expects, and it left that part alone.
 
