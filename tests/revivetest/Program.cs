@@ -438,9 +438,24 @@ namespace ReviveTest
             Check("NeedsManualScale: money the game already scales -> leave it", !Rules.NeedsManualScale(true, true));
             Check("NeedsManualScale: not money -> leave it", !Rules.NeedsManualScale(false, false));
 
+            // #12: under Sacrifice, a multishop the game would refuse becomes a barrel; a refused barrel is skipped, never retried.
+            Check("PickExtra: multishop rolled and allowed -> multishop", Rules.PickExtra(true, true, true) == Rules.ExtraPick.Multishop);
+            Check("#12: multishop rolled but refused by Sacrifice -> barrel", Rules.PickExtra(true, false, true) == Rules.ExtraPick.Barrel);
+            Check("PickExtra: barrel rolled and allowed -> barrel", Rules.PickExtra(false, true, true) == Rules.ExtraPick.Barrel);
+            Check("#12: barrel rolled but refused by Sacrifice -> skipped", Rules.PickExtra(false, true, false) == Rules.ExtraPick.None);
+            Check("#12: both refused by Sacrifice -> skipped", Rules.PickExtra(true, false, false) == Rules.ExtraPick.None);
+            Check("SpawnSummary with nothing changed by Sacrifice", Rules.SpawnSummary(3, 3, 0, 0) ==
+                "Reconfiguration: spawned 3 of 3 extra equipment interactables");
+            Check("SpawnSummary names Sacrifice swaps and skips", Rules.SpawnSummary(2, 3, 1, 1) ==
+                "Reconfiguration: spawned 2 of 3 extra equipment interactables (under Sacrifice: multishops swapped for barrels 1, skipped 1)");
+
             var reconfig = File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.Reconfiguration") : null;
             Check("Final review: Reconfiguration.Hook subscribes to SceneDirector.onPrePopulateSceneServer", reconfig?.Methods.FirstOrDefault(m => m.Name == "Hook")
                 ?.Body.Instructions.Any(i => CalledName(i) == "add_onPrePopulateSceneServer") == true);
+            var populated = reconfig?.Methods.FirstOrDefault(m => m.Name == "OnScenePopulated")?.Body.Instructions;
+            Check("#12: Reconfiguration.OnScenePopulated reads skipSpawnWhenSacrificeArtifactEnabled and calls Rules.PickExtra", populated != null
+                && populated.Any(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "skipSpawnWhenSacrificeArtifactEnabled")
+                && populated.Any(i => CalledName(i) == "PickExtra"));
 
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found: " + RoR2Dll); return; }
             var director = FindType(RoR2Dll, "RoR2.SceneDirector");
@@ -454,6 +469,17 @@ namespace ReviveTest
             int populate = start?.FindIndex(i => CalledName(i) == "PopulateScene") ?? -1;
             Check("Final review: SceneDirector.Start sets interactableCredit, then fires onPrePopulateSceneServer, then spends it in PopulateScene",
                 setCredit >= 0 && pre > setCredit && populate > pre);
+            var isc = FindType(RoR2Dll, "RoR2.InteractableSpawnCard");
+            Check("InteractableSpawnCard has a public bool field skipSpawnWhenSacrificeArtifactEnabled", isc?.Fields.Any(f =>
+                f.Name == "skipSpawnWhenSacrificeArtifactEnabled" && f.IsPublic && f.FieldType.FullName == "System.Boolean") == true);
+            var iscSpawn = isc?.Methods.FirstOrDefault(m => m.Name == "Spawn" && m.HasBody)?.Body.Instructions;
+            Check("#12: InteractableSpawnCard.Spawn refuses a card with that flag when Sacrifice is on", iscSpawn != null
+                && iscSpawn.Any(i => i.OpCode == Cil.OpCodes.Ldfld && (i.Operand as Cecil.FieldReference)?.Name == "skipSpawnWhenSacrificeArtifactEnabled")
+                && iscSpawn.Any(i => CalledName(i) == "get_sacrificeArtifactDef"
+                    || (i.OpCode == Cil.OpCodes.Ldsfld && (i.Operand as Cecil.FieldReference)?.Name == "Sacrifice")));
+            // sacrificeArtifactDef is a property over this field; the plugin reads the field.
+            Check("RoR2Content.Artifacts.Sacrifice is a static ArtifactDef field", FindType(RoR2Dll, "RoR2.RoR2Content")?.NestedTypes
+                .FirstOrDefault(t => t.Name == "Artifacts")?.Fields.Any(f => f.Name == "Sacrifice" && f.IsStatic && f.FieldType.FullName == "RoR2.ArtifactDef") == true);
             Check("DirectorSpawnRequest(SpawnCard, DirectorPlacementRule, Xoroshiro128Plus) exists", FindType(RoR2Dll, "RoR2.DirectorSpawnRequest")?.Methods.Any(m =>
                 m.IsConstructor && m.IsPublic && m.Parameters.Select(p => p.ParameterType.FullName)
                     .SequenceEqual(new[] { "RoR2.SpawnCard", "RoR2.DirectorPlacementRule", "Xoroshiro128Plus" })) == true);

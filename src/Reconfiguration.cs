@@ -128,10 +128,19 @@ namespace TinkersRevived
                 var run = Run.instance;
                 var rng = new Xoroshiro128Plus(run.stageRng.nextUlong); // SceneDirector.rng is private in 1.5
                 int wanted = Rules.ExtraSpawnCount(run.participatingPlayerCount, TinkersRevivedPlugin.Cfg.ExtraEquipmentSpawns);
-                int made = 0;
+                // The game refuses a card flagged for Sacrifice while Sacrifice is on (other mods may clear the flag for
+                // cards they keep). Checking first turns a refused multishop into a barrel and wastes no spawn tries.
+                bool sacrifice = RunArtifactManager.instance.IsArtifactEnabled(RoR2Content.Artifacts.Sacrifice);
+                bool multishopAllowed = !(sacrifice && multishopCard.skipSpawnWhenSacrificeArtifactEnabled);
+                bool barrelAllowed = !(sacrifice && barrelCard.skipSpawnWhenSacrificeArtifactEnabled);
+                int made = 0, swapped = 0, skipped = 0;
                 for (int n = 0; n < wanted; n++)
                 {
-                    var card = Rules.IsMultishop(rng.nextNormalizedFloat, TinkersRevivedPlugin.Cfg.MultishopChance) ? multishopCard : barrelCard;
+                    bool rolledMultishop = Rules.IsMultishop(rng.nextNormalizedFloat, TinkersRevivedPlugin.Cfg.MultishopChance);
+                    var pick = Rules.PickExtra(rolledMultishop, multishopAllowed, barrelAllowed);
+                    if (pick == Rules.ExtraPick.None) { skipped++; continue; }
+                    if (rolledMultishop && pick == Rules.ExtraPick.Barrel) swapped++;
+                    var card = pick == Rules.ExtraPick.Multishop ? multishopCard : barrelCard;
                     var placement = new DirectorPlacementRule { placementMode = DirectorPlacementRule.PlacementMode.Random };
                     GameObject spawned = null;
                     for (int tries = 0; tries < SpawnTries && spawned == null; tries++)
@@ -143,7 +152,7 @@ namespace TinkersRevived
                         purchase.Networkcost = run.GetDifficultyScaledCost(purchase.cost);
                 }
                 if (TinkersRevivedPlugin.Cfg.DebugLog)
-                    TinkersRevivedPlugin.Log.LogInfo($"Reconfiguration: spawned {made} of {wanted} extra equipment interactables");
+                    TinkersRevivedPlugin.Log.LogInfo(Rules.SpawnSummary(made, wanted, swapped, skipped));
             }
             catch (Exception e)
             {

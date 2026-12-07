@@ -23,6 +23,24 @@ namespace TinkersRevived
 
         public static bool IsMultishop(float roll, float chance) => roll < chance;
 
+        public enum ExtraPick { None, Barrel, Multishop }
+
+        // Which card an extra spawn uses. "Allowed" is false when Sacrifice is on and the game would refuse that card.
+        // A refused multishop becomes a barrel (his call, #12); a refused barrel is skipped rather than retried.
+        public static ExtraPick PickExtra(bool rolledMultishop, bool multishopAllowed, bool barrelAllowed)
+        {
+            if (rolledMultishop && multishopAllowed) return ExtraPick.Multishop;
+            return barrelAllowed ? ExtraPick.Barrel : ExtraPick.None;
+        }
+
+        // The DebugLog line for a stage's extra spawns.
+        public static string SpawnSummary(int made, int wanted, int swapped, int skipped)
+        {
+            string line = $"Reconfiguration: spawned {made} of {wanted} extra equipment interactables";
+            if (swapped > 0 || skipped > 0) line += $" (under Sacrifice: multishops swapped for barrels {swapped}, skipped {skipped})";
+            return line;
+        }
+
         // The game scales a price itself when automaticallyScaleCostWithDifficulty is set (and multishops always do):
         // scale by hand only a money price it would leave alone, so nothing is scaled twice.
         public static bool NeedsManualScale(bool isMoney, bool autoScales) => isMoney && !autoScales;
