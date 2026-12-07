@@ -17,4 +17,12 @@ Both scripts refuse to run while the game is open or from inside the Claude desk
 - 2026-12-06, 7:42 PM: `Revived Test` made from Default (189 plugin folders), 0.1.0 installed with `DebugLog = true`, both `RESULT ok`. Default not touched.
 - 2026-12-06, about 8:00 to 8:11 PM, part 1 (Sacrifice on; Bazaar, then Shattered Abodes): startup lines, lobby, extra slots given, used-up equipment, Tricorn and no barrels in the Bazaar all passed; no errors name TinkersRevived. Shattered Abodes spawned 2 of 3: under Sacrifice the multishop pick was refused on a stage that doesn't offer one (#12).
 - 8:25 PM: #12 fixed (a refused multishop becomes a barrel; 144 offline checks) and reinstalled on `Revived Test`, `RESULT ok`.
-- Still to test: switching slots, Totem of Sacrifice, Equipment Drone, saved lobby artifacts, a run with the artifact off, and `spawned 3 of 3` on a Sacrifice stage.
+- 2026-12-07, about 3:30 to 3:47 AM, part 2 (build b4af9ee; Sacrifice on; Bazaar, Shattered Abodes, then a short run with the artifact off). Everything passed, and no errors name TinkersRevived.
+  - Switching: Interact plus Equipment cycles through all three. Both HUDs (the game's and RiskUI) show only the current and the next equipment, by the game's design.
+  - Totem of Sacrifice: kept on the first press and used up when placed. The game turns it into nothing, so no `used up` line is logged.
+  - Equipment Drone: kept its equipment.
+  - Shattered Abodes: logged `spawned 3 of 3 ... (under Sacrifice: multishops swapped for barrels 1, skipped 0)`.
+  - Bazaar: no `spawned` line.
+  - Saved lobby artifacts: unchanged.
+  - Artifact-off run: no slots given and no Reconfiguration lines (about 35 seconds in the Bazaar).
+- Result: round 1 passed. #8 is closed, #1 and #12 are labeled `tested-in-game`, and tag `round-1` is on b4af9ee.
