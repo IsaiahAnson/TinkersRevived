@@ -81,11 +81,14 @@ Headset runs on every body's update. For bodies with no inventory it has nothing
 What this changes: those bodies skip Headset's part of the update. The saving hasn't been measured, so it's off by default.
 Turn it on: `HeadsetNoInventory = true`.
 
-**Parts of three items the author left unfinished** (since 0.2.3)
-Found by reading TinkersSatchel 6.0.1, the game's code and the author's own to-do notes; not seen in game. Each part has its own setting and is patched at the first run start.
+**Parts of four items the author left unfinished** (since 0.2.3)
+Found by reading TinkersSatchel 6.0.1, the game's code and the author's own to-do notes; not seen in game. Each part has its own setting and is set up at the first run start.
 - **Go-Faster Stripes on REX.** The item's config text says it multiplies the launch speed of DIRECTIVE: Disperse and Bramble Volley by 1 + BuffFrac x TreebotSonicBoomFrac x stacks. Its hook multiplies the skill's launch distances instead, and the game turns a distance into a speed with a square root, so one stack gave 1.41 times the speed, not 2. What this changes: the hook's boost is applied to the distance twice, so the speed grows by the whole boost. Only REX's own launch in the air changes: the game gives no launch from the ground (its ground distance is 0), and the push on enemies doesn't use these values. Who needs it: every PC, because each REX's launch runs on its player's PC. Turn it off: `GoFasterRexLaunch = false`.
 - **Defibrillator's heal sources.** Defibrillator lets "any healing caused by you" crit. It rolls with the body its hooks set around each heal source they know. Of the game's heals that go through `HealFraction`, four have none of those hooks: a Drone command's healing nova, a minion that heals its owner by hitting, Remote Caffeinator sodas and the Nameless boss health bar healing itself. Those heals never crit, or rolled with whichever body was set at the time (inside a hit, the body that was hit). What this changes: each sets the body that caused the heal for the length of the call: the drone, the minion, the body that bought the soda (for every soda that purchase sends) and the bar's own body. Left as they are: Lepton Daisy's pulse (no one body causes it), the developer console's full heal, and the MUL-T heal drone that one of Defibrillator's hooks handles, which nothing in the game spawns. Who needs it: the host, where heals run. Turn it off: `DefibHealSources = false`.
 - **Lemurian's Claw's purchase.** The Claw pays a chest's cost itself and runs the chest's two purchase events, but not the game's global purchase event, which a normal purchase runs right after them. Anything that reacts to every purchase missed the Claw's. What this changes: the global event runs once, right after the chest's own two, with the same values. A listener that throws is logged once and the others still run, so the chest still opens. Who needs it: the host, where the purchase runs. Turn it off: `ClawPurchaseEvent = false`.
+- **The broken Bulwark Drone's smoke and sparks.** The game's broken drones smoke and spark. TinkersSatchel's broken Bulwark Drone is its own model and has neither. What this changes: each broken Bulwark Drone that spawns gets a copy of the game's own broken-drone smoke and sparks, taken from the broken Gunner Drone, with the sparks that spread over the model moved onto the Bulwark Drone's mesh. No new art; visuals only. Who needs it: every PC, because each PC spawns its own copy of the drone. Turn it off: `BrokenDroneEffects = false`.
+
+Looked at and left as they are: Nautilus Protocol's self-hit is doubled on purpose (the game halves damage between allies, so the drone loses the 50% of its health the item text gives), and Pinball Wizard doesn't bounce piercing projectiles such as Commando's Phase Round (how they should bounce is still open).
 
 Tested: offline checks only; not tested in game yet.
 
@@ -106,6 +109,7 @@ Tested: offline checks only; not tested in game yet.
 | `GoFasterRexLaunch` | true | Go-Faster Stripes grows REX's launch speed from DIRECTIVE: Disperse and Bramble Volley by its whole boost (2 times at one stack), as its config text gives it. Off = 6.0.1's square root of it (1.41 times). |
 | `DefibHealSources` | true | Four heal sources roll Defibrillator's crit for the body that caused the heal. Host only. |
 | `ClawPurchaseEvent` | true | A chest bought with Lemurian's Claw runs the game's global purchase event, like a normal purchase. Host only. |
+| `BrokenDroneEffects` | true | The broken Bulwark Drone gets the game's own broken-drone smoke and sparks. Visuals only. Every PC. |
 
 ## What it doesn't do
 

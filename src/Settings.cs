@@ -17,7 +17,8 @@ namespace TinkersSatchelUnofficialPatch
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
-            WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true;
+            WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
+            BrokenDroneEffects = true;
 
         public static Settings Defaults() => new Settings();
 
@@ -66,6 +67,9 @@ namespace TinkersSatchelUnofficialPatch
             (Gaps, "ClawPurchaseEvent", true,
                 "Lemurian's Claw: run the game's global purchase event when the Claw buys a chest, as a normal purchase does, so anything that " +
                 "reacts to every purchase sees the Claw's too. Host only: the Claw's purchase runs there."),
+            (Gaps, "BrokenDroneEffects", true,
+                "Broken Bulwark Drone: TinkersSatchel's broken drone has no smoke or sparks. On: it gets a copy of the game's own broken-drone " +
+                "smoke and sparks, taken from the broken Gunner Drone. Visuals only. Every PC: each PC spawns its own copy of the drone."),
         };
 
         public static Settings Load(string path)
@@ -86,6 +90,7 @@ namespace TinkersSatchelUnofficialPatch
             s.GoFasterRexLaunch = values["GoFasterRexLaunch"];
             s.DefibHealSources = values["DefibHealSources"];
             s.ClawPurchaseEvent = values["ClawPurchaseEvent"];
+            s.BrokenDroneEffects = values["BrokenDroneEffects"];
             return s;
         }
 
@@ -95,7 +100,7 @@ namespace TinkersSatchelUnofficialPatch
             ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
             ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
             ("WranglerRechargeBoost", WranglerRechargeBoost), ("GoFasterRexLaunch", GoFasterRexLaunch), ("DefibHealSources", DefibHealSources),
-            ("ClawPurchaseEvent", ClawPurchaseEvent),
+            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));

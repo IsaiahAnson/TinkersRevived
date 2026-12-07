@@ -163,6 +163,17 @@ namespace ThinkInvisible.TinkersSatchel
         public Stack<CharacterBody> healingSourceStack = new Stack<CharacterBody>();
     }
 
+    public abstract class Module<T> where T : Module<T>
+    {
+        public static T instance { get; set; }
+    }
+
+    /// <summary>TinkersSatchel's Bulwark Drone module with its broken prefab not set, as when the drone is off.</summary>
+    public class BulwarkDrone : Module<BulwarkDrone>
+    {
+        public UnityEngine.GameObject bulwarkDroneInteractablePrefab { get; private set; }
+    }
+
     /// <summary>TinkersSatchel 6.0.1's REX hook, same statements (GoFaster.FireSonicBoom_OnEnter).</summary>
     public class GoFaster
     {

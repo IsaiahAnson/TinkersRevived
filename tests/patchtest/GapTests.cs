@@ -79,17 +79,32 @@ namespace PatchTest
             Check("defib: a game without the expected types gets one 'not applied' line and no patch",
                 Logged("Defib heal sources: Defibrillator's healing-source stack or the game's CharacterBody isn't the expected shape") && DefibHealSources.Covered.Count == 0);
 
+            // Broken drone effects: the Unity part (copying the effects) can't run here; only the lookups before it can.
+            const string brokenMissing = "Broken drone effects: TinkersSatchel's broken Bulwark Drone isn't there or isn't the expected shape";
+            BrokenDroneEffects.Patch(typeof(object).Assembly);
+            Check("broken drones: a TinkersSatchel without the Bulwark Drone module gets one 'not applied' line", CountLogged(brokenMissing) == 1);
+            BulwarkDrone.instance = null;
+            BrokenDroneEffects.Patch(me);
+            Check("broken drones: a Bulwark Drone module with no instance gets the same line", CountLogged(brokenMissing) == 2);
+            BulwarkDrone.instance = new BulwarkDrone();
+            Check("broken drones: the module's instance is found through its generic base (Module<T>.instance)",
+                BrokenDroneEffects.StaticInstance(typeof(BulwarkDrone)) == BulwarkDrone.instance);
+
             // ---------- all three wait for the first run start ----------
             GoFasterRexLaunch.Apply(h, me, me);
             DefibHealSources.Apply(h, me, me);
             ClawPurchaseEvent.Apply(h, me, me);
+            BrokenDroneEffects.Apply(h, me, me);
             var hook = typeof(GoFaster).GetMethod("FireSonicBoom_OnEnter", Any);
             var buy = typeof(MonkeysPaw).GetMethod("PerformEquipmentAction", Any);
             var novaTick = typeof(CommandHealNovaPulse).GetMethod("FixedUpdate", Any);
             Check("gaps: nothing is patched before the first run start",
                 Harmony.GetPatchInfo(hook) == null && Harmony.GetPatchInfo(buy) == null && Harmony.GetPatchInfo(novaTick) == null);
+            Check("broken drones: nothing runs before the first run start", CountLogged(brokenMissing) == 2);
             Run.RaiseRunStart(new Run());
             Run.RaiseRunStart(new Run());
+            Check("broken drones: the first run start runs it once; with the prefab not set (the drone off) that's one 'not applied' line and nothing else",
+                CountLogged(brokenMissing) == 3 && !Logged("Broken drone effects: each broken Bulwark Drone gets"));
 
             // ---------- Go-Faster Stripes on REX ----------
             Check("gofaster: the first run start patches the hook once and logs one line",
@@ -381,6 +396,110 @@ namespace PatchTest
                     && Body(md).Any(i => (i.Operand as Cecil.MemberReference)?.Name == "add_" + ClawPurchaseEvent.GlobalEvent)).Select(md => md.FullName).ToList();
                 Console.WriteLine("      game listeners of onPurchaseGlobalServer: " + (listeners.Count == 0 ? "none" : string.Join(", ", listeners)));
                 Check("claw real: the game itself has no listener (the change matters for mods that listen)", listeners.Count == 0);
+            });
+
+            // ---------- #26 Nautilus Protocol: why the self-hit is doubled (nothing changed) ----------
+            int Loc(Cil.Instruction i) => i.Operand is Cil.VariableDefinition v ? v.Index
+                : i.OpCode.Name.Length == 7 && char.IsDigit(i.OpCode.Name[6]) ? i.OpCode.Name[6] - '0' : -1;
+            Real("gaps real: Nautilus Protocol, Pinball Wizard and the Bulwark Drone", Plugin("TinkersSatchel.dll"), m =>
+            {
+                var det = Body(Method(m.GetType("ThinkInvisible.TinkersSatchel.NautilusTrackerComponent"), "Detonate")).ToList();
+                string Name(int i) => i >= 0 && i < det.Count ? (det[i].Operand as Cecil.MemberReference)?.Name : null;
+                bool Two(int i) => i >= 0 && det[i].OpCode.Code == Cil.Code.Ldc_R4 && (float)det[i].Operand == 2f;
+                int Store(string type, string field) => det.FindIndex(i => i.OpCode.Code == Cil.Code.Stfld
+                    && ((Cecil.FieldReference)i.Operand).Name == field && ((Cecil.FieldReference)i.Operand).DeclaringType.FullName == type);
+                int half = det.FindIndex(i => (i.Operand as Cecil.MemberReference)?.Name == "get_fullCombinedHealth");
+                int halfLocal = half >= 0 && half + 3 < det.Count && Two(half + 1) && det[half + 2].OpCode.Code == Cil.Code.Div
+                    && det[half + 3].OpCode.Name.StartsWith("stloc") ? Loc(det[half + 3]) : -1;
+                Check("nautilus real: Detonate keeps half the drone's full health (fullCombinedHealth / 2) in a local", halfLocal >= 0);
+                int dmg = Store("RoR2.DamageInfo", "damage");
+                Check("nautilus real: the drone hits itself for that half x 2 (the doubling)",
+                    dmg >= 3 && Loc(det[dmg - 3]) == halfLocal && det[dmg - 3].OpCode.Name.StartsWith("ldloc") && Two(dmg - 2) && det[dmg - 1].OpCode.Code == Cil.Code.Mul);
+                int atk = Store("RoR2.DamageInfo", "attacker");
+                Check("nautilus real: ...as its own attacker, so attacker and victim are on the same team", atk >= 2 && Name(atk - 1) == "get_gameObject" && Name(atk - 2) == "body");
+                int type = Store("RoR2.DamageInfo", "damageType");
+                Check("nautilus real: ...with damage type 66", type >= 2 && Name(type - 1) == "op_Implicit" && Convert.ToInt32(det[type - 2].Operand) == 66);
+                int blast = Store("RoR2.BlastAttack", "baseDamage");
+                Check("nautilus real: the blast's damage is the same half x detDamage, so it doesn't depend on what the self-hit dealt",
+                    blast >= 4 && Loc(det[blast - 4]) == halfLocal && det[blast - 4].OpCode.Name.StartsWith("ldloc") && Name(blast - 2) == "get_detDamage"
+                    && det[blast - 1].OpCode.Code == Cil.Code.Mul);
+
+                // ---------- #27 Pinball Wizard and Phase Round (nothing changed) ----------
+                var bouncers = AllTypes(m).SelectMany(t => t.Methods).Where(md => Calls(md).Any(c => c.Name == "OnBounce" && c.DeclaringType.Name == "PinballProjectileController"))
+                    .Select(md => md.Name).OrderBy(x => x).ToList();
+                Check("pinball real: a projectile only bounces from an impact explosion or a single-target impact (the two hooks that call OnBounce)",
+                    bouncers.SequenceEqual(new[] { "ProjectileImpactExplosion_OnProjectileImpact", "ProjectileSingleTargetImpact_OnProjectileImpact" }));
+                var reads = Body(Method(m.GetType("ThinkInvisible.TinkersSatchel.Pinball"), "OverlapAttack_Fire")).Select(i => (i.Operand as Cecil.FieldReference)?.Name).Where(n => n != null).ToList();
+                Check("pinball real: its melee hook (OverlapAttack.Fire) checks only the attacker, so a piercing round's overlap attack also rolls the melee ball",
+                    reads.Contains("attacker") && !reads.Contains("inflictor"));
+
+                // ---------- #28 the broken Bulwark Drone ----------
+                var bulwark = m.GetType(BrokenDroneEffects.DroneType);
+                Check("broken drones real: BulwarkDrone is a Module<BulwarkDrone> whose base has the static instance property",
+                    bulwark?.BaseType?.Resolve()?.Properties.Any(p => p.Name == "instance" && p.GetMethod?.IsStatic == true) == true);
+                Check("broken drones real: its broken prefab is the GameObject property bulwarkDroneInteractablePrefab",
+                    bulwark?.Properties.Any(p => p.Name == BrokenDroneEffects.PrefabProperty && p.PropertyType.FullName == "UnityEngine.GameObject") == true);
+                var strings = AllTypes(m).SelectMany(t => t.Methods).SelectMany(Body).Where(i => i.OpCode.Code == Cil.Code.Ldstr).Select(i => (string)i.Operand).ToList();
+                Check("broken drones real: the Bulwark Drone is TinkersSatchel's only broken drone prefab",
+                    strings.Where(s => s.EndsWith("Broken.prefab")).Distinct().SequenceEqual(new[] { "Assets/TinkersSatchel/Prefabs/Characters/BulwarkDrone/BulwarkDroneBroken.prefab" }));
+                var modify = Method(bulwark, "ModifyInteractablePrefabWithVanillaAssets");
+                Check("broken drones real: TinkersSatchel finds the broken model at 'Model Base/BulwarkDrone' (a MeshRenderer) and adds no broken-drone effects itself",
+                    Body(modify).Any(i => i.OpCode.Code == Cil.Code.Ldstr && (string)i.Operand == BrokenDroneEffects.ModelPath)
+                    && Calls(modify).Any(c => c is Cecil.GenericInstanceMethod gi && gi.Name == "GetComponent" && gi.GenericArguments[0].FullName == "UnityEngine.MeshRenderer")
+                    && !strings.Contains(BrokenDroneEffects.Vfx));
+            });
+
+            Real("gaps real: the game's friendly fire and Phase Round", GameDll("RoR2.dll"), gm =>
+            {
+                var cctor = Body(gm.GetType("RoR2.TeamCatalog")?.Methods.FirstOrDefault(x => x.Name == ".cctor")).ToList();
+                int player = cctor.FindIndex(i => i.OpCode.Code == Cil.Code.Ldstr && (string)i.Operand == "TEAM_PLAYER_NAME");
+                int ff = player < 0 ? -1 : cctor.FindIndex(player, i => i.OpCode.Code == Cil.Code.Stfld && ((Cecil.FieldReference)i.Operand).Name == "friendlyFireScaling");
+                Check("nautilus real: the player team's friendlyFireScaling is 0.5",
+                    ff > player && cctor[ff - 1].OpCode.Code == Cil.Code.Ldc_R4 && (float)cctor[ff - 1].Operand == 0.5f
+                    && !cctor.Skip(player + 1).Take(ff - player).Any(i => i.OpCode.Code == Cil.Code.Ldstr && ((string)i.Operand).StartsWith("TEAM_")));
+                var tdp = Body(Method(gm.GetType("RoR2.HealthComponent"), "TakeDamageProcess")).ToList();
+                Check("nautilus real: TakeDamageProcess multiplies the damage by the team's friendlyFireScaling (attacker and victim on one team)",
+                    Enumerable.Range(1, Math.Max(0, tdp.Count - 1)).Any(i => tdp[i].OpCode.Code == Cil.Code.Mul && tdp[i - 1].OpCode.Code == Cil.Code.Ldfld
+                        && ((Cecil.FieldReference)tdp[i - 1].Operand).Name == "friendlyFireScaling"));
+                var dtype = gm.GetType("RoR2.DamageType");
+                long Flag(string n) => Convert.ToInt64(dtype?.Fields.FirstOrDefault(f => f.Name == n)?.Constant ?? -1L);
+                Check("nautilus real: 66 is BypassArmor (2) | BypassBlock (64), so armor and Tougher Times don't cut the self-hit", Flag("BypassArmor") == 2 && Flag("BypassBlock") == 64);
+
+                Check("pinball real: Phase Round (FireFMJ) fires a projectile (GenericProjectileBaseState), not a bullet",
+                    gm.GetType("EntityStates.Commando.CommandoWeapon.FireFMJ")?.BaseType?.FullName == "EntityStates.GenericProjectileBaseState");
+                var poa = gm.GetType("RoR2.Projectile.ProjectileOverlapAttack");
+                var impact = Method(poa, "OnProjectileImpact");
+                Check("pinball real: a piercing projectile's impact (ProjectileOverlapAttack.OnProjectileImpact) does nothing",
+                    impact != null && Body(impact).All(i => i.OpCode.Code == Cil.Code.Ret || i.OpCode.Code == Cil.Code.Nop));
+                Check("pinball real: ProjectileOverlapAttack makes its OverlapAttack once, in Start (so Pinball's melee roll happens once per round)",
+                    poa?.Methods.Where(x => Body(x).Any(i => i.OpCode.Code == Cil.Code.Newobj && ((Cecil.MethodReference)i.Operand).DeclaringType.FullName == "RoR2.OverlapAttack"))
+                        .Select(x => x.Name).SequenceEqual(new[] { "Start" }) == true);
+            });
+
+            Real("gaps real: Unity's particle shape", GameDll("UnityEngine.ParticleSystemModule.dll"), um =>
+            {
+                var ps = um.GetType("UnityEngine.ParticleSystem");
+                var shape = ps?.NestedTypes.FirstOrDefault(t => t.Name == "ShapeModule");
+                bool Setter(string n, string type) => shape?.Properties.Any(p => p.Name == n && p.SetMethod != null && (type == null || p.PropertyType.FullName == type)) == true;
+                bool EnumHas(string type, string value) => um.GetType(type)?.Fields.Any(f => f.Name == value) == true;
+                Check("broken drones real: ParticleSystem.shape can set shapeType, meshShapeType and meshRenderer (a MeshRenderer)",
+                    ps?.Properties.Any(p => p.Name == "shape") == true && Setter("shapeType", null) && Setter("meshShapeType", null) && Setter("meshRenderer", "UnityEngine.MeshRenderer"));
+                Check("broken drones real: the shape enums have MeshRenderer and Edge",
+                    EnumHas("UnityEngine.ParticleSystemShapeType", "MeshRenderer") && EnumHas("UnityEngine.ParticleSystemMeshShapeType", "Edge"));
+            });
+            Real2("gaps real: Addressables' load", GameDll("Unity.Addressables.dll"), GameDll("Unity.ResourceManager.dll"), (am, rm) =>
+            {
+                Check("broken drones real: Addressables.LoadAssetAsync<T>(object) is public and static",
+                    am.GetType("UnityEngine.AddressableAssets.Addressables")?.Methods.Any(x => x.Name == "LoadAssetAsync" && x.IsPublic && x.IsStatic && x.HasGenericParameters
+                        && x.Parameters.Count == 1 && x.Parameters[0].ParameterType.FullName == "System.Object") == true);
+                Check("broken drones real: its handle has WaitForCompletion()",
+                    AllTypes(rm).Any(t => t.Name == "AsyncOperationHandle`1" && t.Methods.Any(x => x.Name == "WaitForCompletion" && x.Parameters.Count == 0)));
+            });
+            Real("gaps real: the effect names, from another mod", Plugin("ChensGradiusMod.dll"), cm =>
+            {
+                var s = AllTypes(cm).SelectMany(t => t.Methods).SelectMany(Body).Where(i => i.OpCode.Code == Cil.Code.Ldstr).Select(i => (string)i.Operand).ToList();
+                Check("broken drones real: ChensGradiusMod looks up 'BrokenDroneVFX' and 'Small Sparks, Mesh' on the game's broken drones (the harness can't read the game's assets itself)",
+                    s.Contains(BrokenDroneEffects.Vfx) && s.Contains(BrokenDroneEffects.MeshSparks));
             });
         }
     }

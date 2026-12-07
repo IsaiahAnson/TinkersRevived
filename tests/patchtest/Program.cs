@@ -730,8 +730,11 @@ namespace PatchTest
         }
 
         /// <summary>Walks every method of this DLL reachable from the roots (calls, delegates made, static constructors of
-        /// types used) and lists each instruction that calls or reads a Unity member.</summary>
-        static List<string> UnityReach(Cecil.ModuleDefinition m, IEnumerable<Cecil.MethodDefinition> roots, HashSet<Cecil.MethodDefinition> reached)
+        /// types used) and lists each instruction that calls or reads a Unity member. With <paramref name="deferred"/> set, a
+        /// delegate made in a method that hands it to FirstRunStart.Then isn't walked (it runs at the first run start, not
+        /// while DLLs load); it goes into that set instead.</summary>
+        static List<string> UnityReach(Cecil.ModuleDefinition m, IEnumerable<Cecil.MethodDefinition> roots, HashSet<Cecil.MethodDefinition> reached,
+            HashSet<Cecil.MethodDefinition> deferred = null)
         {
             var hits = new List<string>();
             var queue = new Queue<Cecil.MethodDefinition>(roots);
@@ -749,12 +752,14 @@ namespace PatchTest
                 var md = queue.Dequeue();
                 if (md == null || !reached.Add(md)) continue;
                 TypeUsed(md.DeclaringType);
+                bool defers = deferred != null && Calls(md).Any(c => c.Name == "Then" && c.DeclaringType.Name == "FirstRunStart");
                 foreach (var ins in Body(md))
                 {
                     if (!codes.Contains(ins.OpCode.Code) || !(ins.Operand is Cecil.MemberReference mr)) continue;
                     if (IsUnity(mr.DeclaringType)) hits.Add($"{md.DeclaringType.Name}.{md.Name}: {ins.OpCode} {mr.FullName}");
                     var def = ins.Operand as Cecil.MethodDefinition ?? (ins.Operand as Cecil.GenericInstanceMethod)?.ElementMethod as Cecil.MethodDefinition;
-                    if (def != null) queue.Enqueue(def);
+                    if (def != null && defers && ins.OpCode.Code == Cil.Code.Ldftn) deferred.Add(def);
+                    else if (def != null) queue.Enqueue(def);
                     if (ins.Operand is Cecil.FieldReference fr) TypeUsed(fr.DeclaringType);
                 }
             }
@@ -769,9 +774,27 @@ namespace PatchTest
             {
                 var pre = m.GetType("TinkersSatchelUnofficialPatch.Preloader");
                 var reached = new HashSet<Cecil.MethodDefinition>();
-                var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached);
+                var deferred = new HashSet<Cecil.MethodDefinition>();
+                var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached, deferred);
+                string Owner(Cecil.MethodDefinition d) { var t = d.DeclaringType; while (t.DeclaringType != null) t = t.DeclaringType; return t.Name; }
+                Check("loadpath: the four run-start changes each hand one step to FirstRunStart.Then, and nothing else does",
+                    deferred.Select(Owner).OrderBy(x => x).SequenceEqual(new[] { "BrokenDroneEffects", "ClawPurchaseEvent", "DefibHealSources", "GoFasterRexLaunch" }));
+                var later = UnityReach(m, deferred, new HashSet<Cecil.MethodDefinition>());
+                Check("loadpath: the broken drone effects' Unity work is in that run-start step (so the deferral is what keeps it off the load path)",
+                    later.Any(x => x.StartsWith("BrokenDroneEffects.Build:") && x.Contains("AddComponent")));
+                // The prefab is an asset from TinkersSatchel's bundle, and Unity makes an object instantiated under an asset
+                // with no parent ("Cannot instantiate objects with a parent which is persistent"): a stray copy in the scene.
+                var bde = m.GetType("TinkersSatchelUnofficialPatch.BrokenDroneEffects");
+                var adder = bde?.NestedTypes.FirstOrDefault(t => t.Name == "AddEffects");
+                Check("loadpath: broken drones: the run-start step only adds a component to the prefab asset and copies nothing under it",
+                    bde != null && bde.Methods.All(x => !Calls(x).Any(c => c.Name == "Instantiate"))
+                    && Calls(Method(bde, "Build")).Any(c => c is Cecil.GenericInstanceMethod gi && gi.Name == "AddComponent" && adder != null && gi.GenericArguments[0].FullName == adder.FullName));
+                var awake = Method(adder, "Awake");
+                Check("loadpath: broken drones: each spawned drone copies the effects in its own Awake (a MonoBehaviour), after skipping the prefab asset (scene check)",
+                    adder?.BaseType?.FullName == "UnityEngine.MonoBehaviour"
+                    && Calls(awake).Any(c => c.Name == "Instantiate") && Calls(awake).Any(c => c.Name == "get_scene") && Calls(awake).Any(c => c.Name == "IsValid"));
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
-                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
+                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
                 Check("loadpath: nothing reachable from loading touches a Unity member", hits.Count == 0);
                 Check("loadpath: the deferred taunt and config code isn't on the load path",
@@ -779,6 +802,8 @@ namespace PatchTest
                 Check("loadpath: the three run-start changes' patch steps (prefixes, transpilers, the event raise) aren't on the load path",
                     !reached.Any(r => (r.DeclaringType.Name == "GoFasterRexLaunch" || r.DeclaringType.Name == "DefibHealSources" || r.DeclaringType.Name == "ClawPurchaseEvent")
                         && (r.Name == "Transpiler" || r.Name.EndsWith("Prefix") || r.Name == "Popped" || r.Name == "UnityBody" || r.Name == "Raise" || r.Name == "SodaBegin")));
+                Check("loadpath: the broken drone effects' build steps (prefab lookup, copy, sparks, asset load) aren't on the load path",
+                    !reached.Any(r => r.DeclaringType.Name == "BrokenDroneEffects" && r.Name != "Apply"));
                 var control = UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.TauntStaleTarget"), "ClearIfStale") }, new HashSet<Cecil.MethodDefinition>());
                 Check("loadpath: the walk does catch a Unity call (control: the taunt body lookup)", control.Any(x => x.Contains("GetComponent")));
                 Check("loadpath: the build carries the AI disclosure", m.Assembly.CustomAttributes.Any(a => a.AttributeType.Name == "AssemblyMetadataAttribute"
