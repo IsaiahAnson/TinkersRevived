@@ -2,8 +2,9 @@
 
 ## 0.2.2 (not published)
 
-- Timelost Rum's melee copies: game 1.5.1 moved melee damage from `OverlapAttack.PerformDamage` to `PerformDamageServer`, so the IL hook that queues the copies no longer fits, and Timelost Rum's setup stopped there with its 14 later hooks left out (#21). That setup now runs to the end, and TinkersSatchel's own melee step runs in `PerformDamageServer`, right before each hit's damage, where the hook placed it. Host only, as before. If that method isn't the expected shape, one line says melee hits don't get Rum copies and the rest of the item still loads.
+- Timelost Rum's melee copies: game 1.5.1 moved melee damage from `OverlapAttack.PerformDamage` to `PerformDamageServer`, so the IL hook that queues the copies no longer fits, and Timelost Rum's setup stopped there with its 14 later hooks left out (#21). That setup now runs to the end, and TinkersSatchel's own melee step runs in `PerformDamageServer`, right before each hit's damage, where the hook placed it. Host only, as before. The step is added next to the hit's own code, which stays as it was, so other patches that look for that code still find it. This only happens where the game's `PerformDamage` no longer deals the damage itself; on a version where it still does, TinkersSatchel's own hook runs. If `PerformDamageServer` isn't the expected shape, one line says melee hits don't get Rum copies and the rest of the item still loads.
 - An IL hook in a rebuilt item setup that fails as it applies is skipped and logged once; the item's later hooks still go in.
+- An item whose only outdated hook still exists but no longer fits is rebuilt too, uninstall included.
 
 ## 0.2.1 (not published)
 

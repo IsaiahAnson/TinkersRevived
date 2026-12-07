@@ -140,8 +140,9 @@ namespace TinkersSatchelUnofficialPatch
         public static Func<string, bool> IsHookScope = s => s != null && s.StartsWith("MMHOOK", StringComparison.Ordinal);
 
         /// <summary>Whether a hook that still exists no longer fits this game version, so its replacement runs instead of the
-        /// mod's handler: (handler key, hook as Class.Event). RemovedHooks.Refits by default; the harness widens it.</summary>
-        public static Func<string, string, bool> IsRefit = (key, hook) => RemovedHooks.Refits.TryGetValue(key, out var h) && h == hook;
+        /// mod's handler: (handler key, hook as Class.Event). By default, a RemovedHooks.Refits entry whose game code really moved
+        /// (RemovedHooks.RefitNeeded), so on a game version the hook still fits, the mod's own handler runs. The harness widens it.</summary>
+        public static Func<string, string, bool> IsRefit = (key, hook) => RemovedHooks.Refits.TryGetValue(key, out var h) && h == hook && RemovedHooks.RefitNeeded(key);
 
         /// <summary>The hook <paramref name="sub"/> subscribes, as Class.Event (IL.RoR2.OverlapAttack.PerformDamage).</summary>
         internal static string HookName(MethodReference sub) => sub.DeclaringType.FullName.Replace('/', '.') + "." + sub.Name.Substring(sub.Name.IndexOf('_') + 1);
@@ -226,12 +227,17 @@ namespace TinkersSatchelUnofficialPatch
                     foreach (var td in md.GetTypes())
                     {
                         if (!td.IsClass) continue;
+                        // Only types with something to rebuild are loaded: a type tied to a soft dependency that isn't installed can throw.
+                        Type type = null;
+                        bool installRefit = false;
                         foreach (var step in StepNames)
                         {
                             var m = td.Methods.FirstOrDefault(x => x.Name == step && x.HasThis && x.Parameters.Count == 0 && x.HasBody && x.ReturnType.MetadataType == MetadataType.Void);
-                            if (m == null || CountRemoved(m) == 0) continue;
+                            if (m == null) continue;
+                            // An Uninstall is rebuilt with an Install that switches a refit on, so PairRefits can switch it off again.
+                            if (CountRemoved(m) == 0 && !(step == "Uninstall" && installRefit)) continue;
                             var ops = Plan(m, step, out var why, out var replaced);
-                            var type = mod.GetType(td.FullName.Replace('/', '+'), false);
+                            type = type ?? mod.GetType(td.FullName.Replace('/', '+'), false);
                             if (ops == null || type == null)
                             {
                                 Preloader.Log.LogWarning($"Removed hooks: {td.Name}.{step} uses a hook this game version removed and can't be rebuilt ({why ?? "type not loaded"}), so it still can't run");
@@ -242,8 +248,9 @@ namespace TinkersSatchelUnofficialPatch
                             Rebuilt++;
                             Replaced += replaced;
                             RebuiltNames.Add(td.Name + "." + step);
+                            if (step == "Install") installRefit = ops.Any(o => o.Refit);
                         }
-                        PairRefits(mod.GetType(td.FullName.Replace('/', '+'), false));
+                        if (type != null) PairRefits(type);
                     }
                 }
                 Preloader.Log.LogInfo(Rebuilt == 0
@@ -268,11 +275,23 @@ namespace TinkersSatchelUnofficialPatch
             if (off.Length > 0) bySteps["Uninstall"] = uninstall.Concat(off).ToArray();
         }
 
-        /// <summary>Hook subscriptions in <paramref name="m"/> whose event or delegate no longer exists.</summary>
-        internal static int CountRemoved(MethodDefinition m) =>
-            m.Body.Instructions.Count(i => i.OpCode.Code == Code.Call && i.Operand is MethodReference mr && !mr.HasThis
-                && (mr.Name.StartsWith("add_") || mr.Name.StartsWith("remove_")) && IsHookScope(HandlerLookup.ScopeName(mr.DeclaringType?.Scope))
-                && Subscription(mr) == null);
+        /// <summary>Hook subscriptions in <paramref name="m"/> whose event or delegate no longer exists, or that still exist but
+        /// no longer fit (refits), so an item whose only problem is a refit is rebuilt too.</summary>
+        internal static int CountRemoved(MethodDefinition m)
+        {
+            var ins = m.Body.Instructions;
+            int n = 0;
+            for (int k = 0; k < ins.Count; k++)
+            {
+                if (ins[k].OpCode.Code != Code.Call || !(ins[k].Operand is MethodReference mr) || mr.HasThis
+                    || !(mr.Name.StartsWith("add_") || mr.Name.StartsWith("remove_")) || !IsHookScope(HandlerLookup.ScopeName(mr.DeclaringType?.Scope))) continue;
+                if (Subscription(mr) == null) n++;
+                // ldftn handler; newobj delegate; call add_/remove_
+                else if (k >= 2 && ins[k - 2].OpCode.Code == Code.Ldftn && ins[k - 2].Operand is MethodReference h
+                    && IsRefit(h.DeclaringType.Name + "." + h.Name, HookName(mr))) n++;
+            }
+            return n;
+        }
 
         /// <summary>The static add_/remove_ method <paramref name="mr"/> names, matched by name and delegate type, or null when
         /// either no longer exists (a hook type renamed for an overload counts as removed too).</summary>

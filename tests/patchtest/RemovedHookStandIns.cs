@@ -11,8 +11,8 @@ namespace RoR2
 {
     public class DamageInfo { public float damage; }
 
-    /// <summary>Game 1.5.1's shape: PerformDamage hands the hits to PerformDamageServer, which deals the damage (one
-    /// TakeDamage call per hit, then the on-hit events).</summary>
+    /// <summary>Game 1.5.1's shape: PerformDamage hands the hits to PerformDamageServer, which deals the damage (a void call
+    /// finishing the DamageInfo, then ldloc healthComponent; ldloc damageInfo; TakeDamage per hit, then the on-hit events).</summary>
     public static class OverlapAttack
     {
         public static int OnHits;
@@ -28,10 +28,14 @@ namespace RoR2
                 var healthComponent = hitList[i];
                 if (healthComponent == null) continue;
                 var damageInfo = new DamageInfo { damage = damage };
+                ModifyDamageInfo(damageInfo);
                 healthComponent.TakeDamage(damageInfo);
                 OnHits++;
             }
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void ModifyDamageInfo(DamageInfo damageInfo) { }
 
         public static void Hit(float damage, params HealthComponent[] hits) => PerformDamage(damage, new List<HealthComponent>(hits));
     }
@@ -50,6 +54,20 @@ namespace PatchTest
         }
 
         public static void Hit(HealthComponent victim) => PerformDamageServer(victim, new DamageInfo { damage = 1f });
+    }
+
+    /// <summary>A PerformDamageServer whose one TakeDamage call doesn't take two local variables.</summary>
+    public static class OverlapArgs
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void PerformDamageServer(HealthComponent victim, float damage) => victim.TakeDamage(new DamageInfo { damage = damage });
+    }
+
+    /// <summary>Before game 1.5.1: PerformDamage dealt the damage itself, so TinkersSatchel's own IL hook fits there.</summary>
+    public static class OverlapOld
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void PerformDamage(HealthComponent victim, DamageInfo damageInfo) => victim.TakeDamage(damageInfo);
     }
 }
 
@@ -265,6 +283,26 @@ namespace ThinkInvisible.TinkersSatchel
         void Gone(int x) { }
         void Melee_IL(ILContext il) { }
         void Broken_IL(ILContext il) { }
+        void After(int x) => Seen.Add(x);
+    }
+
+    /// <summary>An item whose only problem is a refit (all its hooks still exist): it is rebuilt too, and its Uninstall,
+    /// which has nothing removed, is rebuilt with it so the refit switches off.</summary>
+    public sealed class RefitOnly : Module
+    {
+        public readonly List<int> Seen = new List<int>();
+        public override void Install()
+        {
+            base.Install();
+            ILHooks.Melee += Melee_IL;
+            LiveHooks.OnThing += After;
+        }
+        public override void Uninstall()
+        {
+            base.Uninstall();
+            LiveHooks.OnThing -= After;
+        }
+        void Melee_IL(ILContext il) { }
         void After(int x) => Seen.Add(x);
     }
 

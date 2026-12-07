@@ -336,14 +336,13 @@ namespace TinkersSatchelUnofficialPatch
                     il.Emit(OpCodes.Ret);
                     rumMeleeStep = (Action<object, object, object>)dm.CreateDelegate(typeof(Action<object, object, object>));
                     var transpiler = typeof(RemovedHooks).GetMethod(nameof(RumMeleeTranspiler), BindingFlags.NonPublic | BindingFlags.Static);
-                    rumMeleeSites = -1;
+                    rumMeleeMisfit = "PerformDamageServer wasn't patched";
                     harmony.Patch(target, transpiler: new HarmonyMethod(transpiler));
-                    if (rumMeleeSites != 1)
+                    if (rumMeleeMisfit != null)
                     {
                         // The transpiler left the method as it was; take it off again so nothing of it stays.
                         harmony.Unpatch(target, transpiler);
-                        throw new InvalidOperationException(rumMeleeSites < 0 ? "PerformDamageServer wasn't patched"
-                            : $"PerformDamageServer has {rumMeleeSites} HealthComponent.TakeDamage calls, expected 1");
+                        throw new InvalidOperationException(rumMeleeMisfit);
                     }
                     return "Timelost Rum queues its melee copies in OverlapAttack.PerformDamageServer, where game 1.5.1 moved the damage its PerformDamage hook looked for (host only)";
                 }
@@ -546,8 +545,35 @@ namespace TinkersSatchelUnofficialPatch
         /// <summary>The game type holding PerformDamageServer; the harness points it at stand-ins that don't fit.</summary>
         internal static string OverlapType = "RoR2.OverlapAttack";
         static Action<object, object, object> rumMeleeStep;
-        static int rumMeleeSites;
+        static string rumMeleeMisfit;
         static bool rumMeleeLostReported;
+
+        /// <summary>Whether a hook in <see cref="Refits"/> really no longer fits, judged from the game's own code (not what
+        /// other patches made of it). True when it can't tell: the replacement then checks its own fit as it switches on.</summary>
+        public static bool RefitNeeded(string key)
+        {
+            try
+            {
+                switch (key)
+                {
+                    case RumMeleeKey:
+                        // TinkersSatchel's IL hook looks for the TakeDamage call in PerformDamage, which game 1.5.1 moved out.
+                        var performDamage = GameType(OverlapType).GetMethods(Any).Where(m => m.Name == "PerformDamage").ToList();
+                        return performDamage.Count == 0 || !performDamage.Any(m => OriginalInstructions(m).Any(IsTakeDamage));
+                }
+            }
+            catch { }
+            return true;
+        }
+
+        /// <summary>PatchProcessor.GetOriginalInstructions(method, null), called by reflection: its ILGenerator parameter can't be
+        /// named from netstandard2.1 (CS7069).</summary>
+        static List<CodeInstruction> OriginalInstructions(MethodBase method)
+        {
+            var get = typeof(PatchProcessor).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == "GetOriginalInstructions" && m.GetParameters().Length == 2 && !m.GetParameters()[1].ParameterType.IsByRef);
+            return (List<CodeInstruction>)get.Invoke(null, new object[] { method, null });
+        }
 
         /// <summary>TinkersSatchel's own melee step: the (HealthComponent, DamageInfo) lambda its OverlapAttack_PerformDamage IL
         /// hook puts before TakeDamage. Found through the hook's ldftn, since the compiler picks the lambda's name.</summary>
@@ -574,38 +600,52 @@ namespace TinkersSatchelUnofficialPatch
             (ci.opcode == OpCodes.Callvirt || ci.opcode == OpCodes.Call) && ci.operand is MethodInfo m && m.Name == "TakeDamage" && m.ReturnType == typeof(void)
             && m.DeclaringType?.FullName == "RoR2.HealthComponent" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.FullName == "RoR2.DamageInfo";
 
-        /// <summary>Puts RumMeleeHit(victim, damageInfo) right before the one HealthComponent.TakeDamage(DamageInfo) call, where
-        /// TinkersSatchel's IL hook put its step. Any other count leaves the method as it is.</summary>
-        static IEnumerable<CodeInstruction> RumMeleeTranspiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        static bool IsLoadLocal(CodeInstruction ci) =>
+            ci.opcode == OpCodes.Ldloc || ci.opcode == OpCodes.Ldloc_S || ci.opcode == OpCodes.Ldloc_0 || ci.opcode == OpCodes.Ldloc_1
+            || ci.opcode == OpCodes.Ldloc_2 || ci.opcode == OpCodes.Ldloc_3;
+
+        /// <summary>Why Timelost Rum's melee step doesn't fit <paramref name="list"/>, or null with <paramref name="take"/> at
+        /// the one TakeDamage call, whose two arguments are local variables (game 1.5.1: healthComponent, damageInfo).</summary>
+        internal static string MeleeMisfit(List<CodeInstruction> list, out int take)
         {
-            var list = instructions.ToList();
+            take = -1;
             var at = new List<int>();
             for (int i = 0; i < list.Count; i++)
                 if (IsTakeDamage(list[i])) at.Add(i);
-            rumMeleeSites = at.Count;
-            if (at.Count != 1)
+            if (at.Count != 1) return $"PerformDamageServer has {at.Count} HealthComponent.TakeDamage calls, expected 1";
+            if (at[0] < 2 || !IsLoadLocal(list[at[0] - 2]) || !IsLoadLocal(list[at[0] - 1]))
+                return "PerformDamageServer's TakeDamage call doesn't take two local variables";
+            take = at[0];
+            return null;
+        }
+
+        /// <summary>Puts RumMeleeHit(victim, damageInfo) right before the one HealthComponent.TakeDamage(DamageInfo) call, where
+        /// TinkersSatchel's IL hook put its step. It loads the call's two locals again ahead of the call's own loads and leaves
+        /// those, and the call, as they are, so other patches looking for "ldloc; ldloc; TakeDamage" (OverlapHitGuard) still find
+        /// it. Any other shape leaves the method as it is.</summary>
+        static IEnumerable<CodeInstruction> RumMeleeTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var list = instructions.ToList();
+            rumMeleeMisfit = MeleeMisfit(list, out int take);
+            if (rumMeleeMisfit != null)
             {
                 // Harmony runs this again whenever another patch lands on the method; say so if the call stopped fitting.
                 if (ready.Contains(RumMeleeKey) && !rumMeleeLostReported)
                 {
                     rumMeleeLostReported = true;
-                    Preloader.Log.LogWarning($"Removed hooks: Timelost Rum's melee step no longer fits PerformDamageServer ({at.Count} TakeDamage calls), so melee hits don't get Rum copies");
+                    Preloader.Log.LogWarning($"Removed hooks: Timelost Rum's melee step no longer fits ({rumMeleeMisfit}), so melee hits don't get Rum copies");
                 }
                 return list;
             }
-            var call = list[at[0]];
-            var damageInfo = generator.DeclareLocal(((MethodInfo)call.operand).GetParameters()[0].ParameterType);
-            var takeDamage = new CodeInstruction(call.opcode, call.operand);
-            // Stack before: [victim, damageInfo]. The reused instruction keeps its labels and blocks.
-            call.opcode = OpCodes.Stloc;
-            call.operand = damageInfo;
-            list.InsertRange(at[0] + 1, new[]
+            var victim = list[take - 2];
+            var damageInfo = list[take - 1];
+            // Jumps to the victim load now land on the step's first load. Exception blocks stay where they were.
+            var first = new CodeInstruction(victim.opcode, victim.operand).MoveLabelsFrom(victim);
+            list.InsertRange(take - 2, new[]
             {
-                new CodeInstruction(OpCodes.Dup),
-                new CodeInstruction(OpCodes.Ldloc, damageInfo),
+                first,
+                new CodeInstruction(damageInfo.opcode, damageInfo.operand),
                 new CodeInstruction(OpCodes.Call, typeof(RemovedHooks).GetMethod(nameof(RumMeleeHit))),
-                new CodeInstruction(OpCodes.Ldloc, damageInfo),
-                takeDamage,
             });
             return list;
         }

@@ -147,10 +147,11 @@ namespace PatchTest
                 ["NotRebuildable.Handler"] = (item, on) => switched.Add("NotRebuildable"),
                 ["RumLike.Gone"] = (item, on) => switched.Add(item.GetType().Name + (on ? " on" : " off")),
                 ["RumLike.Melee_IL"] = (item, on) => switched.Add("RumLike.Melee_IL" + (on ? " on" : " off")),
+                ["RefitOnly.Melee_IL"] = (item, on) => switched.Add("RefitOnly.Melee_IL" + (on ? " on" : " off")),
             };
             // RumLike's Melee IL hook plays Timelost Rum's melee hook: it still exists but no longer fits (a refit).
             var defaultRefit = ItemRebuild.IsRefit;
-            ItemRebuild.IsRefit = (k, hook) => (k == "RumLike.Melee_IL" && hook == typeof(ILHooks).FullName + ".Melee") || defaultRefit(k, hook);
+            ItemRebuild.IsRefit = (k, hook) => ((k == "RumLike.Melee_IL" || k == "RefitOnly.Melee_IL") && hook == typeof(ILHooks).FullName + ".Melee") || defaultRefit(k, hook);
             var h = new Harmony("patchtest.rebuild");
             ItemRebuild.Apply(h, me, replacements);
             Check("rebuild: Apply finds the Enabled setting's Install and Uninstall calls", ItemRebuild.ClosureCalls == 2 && !Logged("weren't found"));
@@ -161,8 +162,9 @@ namespace PatchTest
             Check("rebuild: an item with a removed hook runs its rebuilt Install", ItemRebuild.TryRun(item, "Install"));
             Console.WriteLine("      rebuilt: " + string.Join(", ", ItemRebuild.RebuiltNames));
             Check("rebuild: only methods with a removed hook are rebuilt, and the count is logged",
-                ItemRebuild.RebuiltNames.OrderBy(x => x).SequenceEqual(new[] { "Rebuildable.Install", "Rebuildable.Uninstall", "RumLike.Install", "RumLike.Uninstall", "StaticRebuildable.Install" }.OrderBy(x => x))
-                && Logged("Removed hooks: rebuilt 5 item setup steps"));
+                ItemRebuild.RebuiltNames.OrderBy(x => x).SequenceEqual(new[] { "Rebuildable.Install", "Rebuildable.Uninstall", "RefitOnly.Install", "RefitOnly.Uninstall",
+                    "RumLike.Install", "RumLike.Uninstall", "StaticRebuildable.Install" }.OrderBy(x => x))
+                && Logged("Removed hooks: rebuilt 7 item setup steps"));
             Check("rebuild: the base call runs once, non-virtually, and the item's own override doesn't run (it would subscribe the removed hook)",
                 Module.Calls.SequenceEqual(new[] { "Module.Install" }) && GoneHooks.Count == 0);
             LiveHooks.Raise(7);
@@ -200,6 +202,17 @@ namespace PatchTest
             Check("rebuild: installing again runs the same way, and the failed IL hook's line isn't repeated",
                 ItemRebuild.TryRun(rumLike, "Install") && ItemRebuild.ILHookSkips == 2 && CountLogged("skipped RumLike.Broken_IL") == 1
                 && switched.SequenceEqual(new[] { "RumLike on", "RumLike.Melee_IL on" }) && ItemRebuild.TryRun(rumLike, "Uninstall") && LiveHooks.Count == liveBefore);
+
+            // An item whose only problem is a refit: counted like a removed hook, so its own Install (whose IL hook would fail) doesn't run.
+            switched.Clear();
+            var refitOnly = new RefitOnly();
+            liveBefore = LiveHooks.Count;
+            Check("rebuild: an item whose only problem is a refit is rebuilt: the refit's replacement switches on and the IL hook isn't subscribed",
+                ItemRebuild.TryRun(refitOnly, "Install") && ILHooks.MeleeCount == 0 && switched.SequenceEqual(new[] { "RefitOnly.Melee_IL on" }));
+            LiveHooks.Raise(5);
+            Check("rebuild: its other hooks still go in", refitOnly.Seen.SequenceEqual(new[] { 5 }) && LiveHooks.Count == liveBefore + 1);
+            Check("rebuild: its Uninstall, with nothing removed, is rebuilt with it and switches the refit off",
+                ItemRebuild.TryRun(refitOnly, "Uninstall") && switched.SequenceEqual(new[] { "RefitOnly.Melee_IL on", "RefitOnly.Melee_IL off" }) && LiveHooks.Count == liveBefore);
 
             // Caller 1: the startup loop, through ItemSetupIsolation.
             ItemSetupIsolation.Apply(h, me, "SetupAll_PluginStart", "SetupLate", "Install");
@@ -544,6 +557,21 @@ namespace PatchTest
             Check("removed: Timelost Rum's melee switch patches PerformDamageServer and logs it",
                 Logged("Removed hooks: Timelost Rum queues its melee copies in OverlapAttack.PerformDamageServer") && PatchCount(server, i => i.Transpilers.Count) == 1
                 && RemovedHooks.Active(RemovedHooks.RumMeleeKey) == rum);
+            // OverlapHitGuard (the author's zone-damage guard) transpiles PerformDamageServer after this, at the first run start, and
+            // refuses unless TakeDamage's two argument loads follow a finished void call. Rum's step must leave that shape.
+            Check("removed: the stand-in PerformDamageServer has the game's shape before TakeDamage (a void call, then two ldlocs)",
+                GuardShape(PatchProcessor.GetOriginalInstructions(server)) == null);
+            var later = new Harmony("patchtest.later");
+            laterSaw = null;
+            later.Patch(server, transpiler: new HarmonyMethod(typeof(Program).GetMethod(nameof(LaterTranspiler), BindingFlags.NonPublic | BindingFlags.Static)));
+            later.Unpatch(server, HarmonyPatchType.Transpiler, later.Id);
+            var sawCalls = laterSaw?.Where(i => i.operand is MethodInfo).Select(i => ((MethodInfo)i.operand).Name).ToList();
+            Console.WriteLine("      a later transpiler sees: " + (laterSaw == null ? "nothing" : string.Join(", ", laterSaw.Select(i => i.opcode.Name))));
+            Check("removed: a later transpiler (OverlapHitGuard's) still sees a finished void call, then two ldlocs, then TakeDamage; the void call is Rum's step",
+                laterSaw != null && GuardShape(laterSaw) == null && sawCalls.IndexOf("RumMeleeHit") == sawCalls.IndexOf("TakeDamage") - 1
+                && sawCalls.IndexOf("ModifyDamageInfo") == sawCalls.IndexOf("RumMeleeHit") - 1);
+            Check("removed: with that patch gone again, Rum's patch is the only one left and no line said it stopped fitting",
+                PatchCount(server, i => i.Transpilers.Count) == 1 && !Logged("melee step no longer fits"));
             var a = new HealthComponent();
             var b = new HealthComponent();
             int onHits = OverlapAttack.OnHits;
@@ -602,6 +630,58 @@ namespace PatchTest
                 CountLogged("melee hits don't get Rum copies") == 1 && RemovedHooks.Active(RemovedHooks.RumMeleeKey) == null);
             set[RemovedHooks.RumKey](rum, true);
             Check("meleefit: only that hook is skipped: Timelost Rum's flower replacement still switches on", RemovedHooks.Active(RemovedHooks.RumKey) == rum);
+
+            // The shape check on its own: one TakeDamage call whose two arguments are local variables.
+            List<CodeInstruction> Server(Type t) => PatchProcessor.GetOriginalInstructions(t.GetMethod("PerformDamageServer", Any));
+            Check("meleefit: game 1.5.1's shape fits: one TakeDamage call taking two locals",
+                RemovedHooks.MeleeMisfit(Server(typeof(OverlapAttack)), out int take) == null && take > 2);
+            Check("meleefit: a TakeDamage call that doesn't take two locals doesn't fit",
+                RemovedHooks.MeleeMisfit(Server(typeof(OverlapArgs)), out _) == "PerformDamageServer's TakeDamage call doesn't take two local variables");
+
+            // Whether the refit is needed is read from the game's own PerformDamage.
+            string refitHook = RemovedHooks.Refits[RemovedHooks.RumMeleeKey];
+            RemovedHooks.OverlapType = typeof(OverlapAttack).FullName;
+            Check("meleefit: on game 1.5.1's shape (PerformDamage hands its hits on), Timelost Rum's melee hook is a refit",
+                RemovedHooks.RefitNeeded(RemovedHooks.RumMeleeKey) && ItemRebuild.IsRefit(RemovedHooks.RumMeleeKey, refitHook));
+            RemovedHooks.OverlapType = typeof(OverlapOld).FullName;
+            Check("meleefit: where PerformDamage still calls TakeDamage, it isn't: TinkersSatchel's own IL hook runs",
+                !RemovedHooks.RefitNeeded(RemovedHooks.RumMeleeKey) && !ItemRebuild.IsRefit(RemovedHooks.RumMeleeKey, refitHook));
+            RemovedHooks.OverlapType = "RoR2.NoSuchOverlapAttack";
+            Check("meleefit: when it can't tell, it counts as a refit (the replacement then checks its own fit as it switches on)",
+                RemovedHooks.RefitNeeded(RemovedHooks.RumMeleeKey));
+        }
+
+        static List<CodeInstruction> laterSaw;
+
+        /// <summary>A transpiler added after Timelost Rum's, as OverlapHitGuard is: it records what it was given.</summary>
+        static IEnumerable<CodeInstruction> LaterTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            laterSaw = instructions.ToList();
+            return laterSaw;
+        }
+
+        /// <summary>The part of OverlapHitGuard's shape check (the author's zone-damage guard) that sits before TakeDamage, with its
+        /// words: one TakeDamage call, two ldlocs right before it, and before those (past nops) a void call, so the guard's try
+        /// block opens on an empty stack. Null when it fits.</summary>
+        static string GuardShape(List<CodeInstruction> code)
+        {
+            string Step(CodeInstruction ci)
+            {
+                var name = ci.opcode.Name;
+                var m = ci.operand as MethodInfo;
+                if (name == "nop") return "nop";
+                if (name == "ldloc" || name.StartsWith("ldloc.")) return "local";
+                if ((name == "call" || name == "callvirt") && m != null) return (m.ReturnType == typeof(void) ? "void:" : "value:") + m.Name;
+                return "other";
+            }
+            var steps = code.Select(Step).ToList();
+            int take = steps.IndexOf("void:TakeDamage");
+            if (take < 0 || steps.Count(s => s == "void:TakeDamage") != 1) return "the damage calls aren't the expected shape";
+            if (take < 3 || steps[take - 1] != "local" || steps[take - 2] != "local") return "the TakeDamage arguments aren't the expected shape";
+            int before = take - 3;
+            while (before >= 0 && steps[before] == "nop") before--;
+            if (before < 0 || !steps[before].StartsWith("void:")) return "the code before TakeDamage isn't the expected shape";
+            return null;
         }
 
         /// <summary>A field's or property's type in <paramref name="m"/>, looking through base types in the same DLL.</summary>
@@ -680,6 +760,14 @@ namespace PatchTest
                 Check("removed real: OverlapAttack has one PerformDamageServer", server.Count == 1);
                 Check("removed real: PerformDamageServer calls HealthComponent.TakeDamage(DamageInfo) once, where Timelost Rum's melee step goes",
                     server.Count == 1 && Body(server[0]).Count(IsTakeDamage) == 1);
+                // The step copies TakeDamage's two argument loads; OverlapHitGuard needs those right after a finished void call.
+                var serverIl = server.Count == 1 ? Body(server[0]).Where(i => i.OpCode.Code != Cil.Code.Nop).ToList() : new List<Cil.Instruction>();
+                int takeAt = serverIl.FindIndex(IsTakeDamage);
+                bool IsLdloc(Cil.Instruction i) => i.OpCode.Name == "ldloc" || i.OpCode.Name.StartsWith("ldloc.");
+                Check("removed real: TakeDamage's two arguments are local variables, loaded right after a void call (the shape the melee step and OverlapHitGuard both need)",
+                    takeAt >= 3 && IsLdloc(serverIl[takeAt - 1]) && IsLdloc(serverIl[takeAt - 2])
+                    && serverIl[takeAt - 3].Operand is Cecil.MethodReference prev && prev.ReturnType.FullName == "System.Void"
+                    && (serverIl[takeAt - 3].OpCode.Code == Cil.Code.Call || serverIl[takeAt - 3].OpCode.Code == Cil.Code.Callvirt));
                 var perform = overlap?.Methods.Where(x => x.Name == "PerformDamage").ToList() ?? new List<Cecil.MethodDefinition>();
                 Check("removed real: OverlapAttack.PerformDamage no longer calls TakeDamage (so TinkersSatchel's IL hook fails) and hands its hits to PerformDamageServer",
                     perform.Count == 1 && !Body(perform[0]).Any(IsTakeDamage) && Calls(perform[0]).Any(c => c.Name == "PerformDamageServer"));
