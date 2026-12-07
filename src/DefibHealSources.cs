@@ -92,28 +92,32 @@ namespace TinkersSatchelUnofficialPatch
                 Preloader.Log.LogWarning($"Defib heal sources: {m} isn't the expected shape (the game changed?), left as it was");
         }
 
-        static void Site(string label, Func<bool> patch)
+        // A site can patch more than one method. If a later step fails, the earlier ones come off again,
+        // so a site the log calls "left as it was" really is.
+        static readonly List<MethodBase> sitePatched = new List<MethodBase>();
+
+        internal static void Site(string label, Func<bool> patch)
         {
-            try
-            {
-                if (patch()) Covered.Add(label);
-                else Missed.Add(label);
-            }
-            catch (Exception e)
-            {
-                Missed.Add($"{label} ({Preloader.Innermost(e).Message})");
-            }
+            sitePatched.Clear();
+            string why = null;
+            try { if (!patch()) why = ""; }
+            catch (Exception e) { why = $" ({Preloader.Innermost(e).Message})"; }
+            if (why == null) { Covered.Add(label); return; }
+            foreach (var m in sitePatched)
+                try { harmony.Unpatch(m, HarmonyPatchType.All, harmony.Id); } catch { }
+            Missed.Add(label + why);
         }
 
         static bool Has(Assembly game, string type, string method) =>
             game.GetType(type)?.GetMethod(method, Declared, null, Type.EmptyTypes, null) != null;
 
-        static bool On(Assembly game, string type, string method, Type[] args, string prefix, string finalizer)
+        internal static bool On(Assembly game, string type, string method, Type[] args, string prefix, string finalizer)
         {
             var target = game.GetType(type)?.GetMethod(method, Declared, null, args, null);
             if (target == null) return false;
             HarmonyMethod M(string n) => n == null ? null : new HarmonyMethod(typeof(DefibHealSources).GetMethod(n, BindingFlags.NonPublic | BindingFlags.Static));
             harmony.Patch(target, prefix: M(prefix), finalizer: M(finalizer));
+            sitePatched.Add(target);
             return true;
         }
 

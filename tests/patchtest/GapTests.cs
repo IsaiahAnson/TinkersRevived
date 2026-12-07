@@ -100,6 +100,10 @@ namespace PatchTest
             Check("gofaster: one stack gives 4 times the air distance (8 -> 32), so 2 times the launch speed (the item's formula: 1 + 1 x 1 x 1)",
                 one.airKnockbackDistance == 32f && Math.Abs(Speed(one.airKnockbackDistance) / Speed(8f) - 2.0) < 1e-6);
             Check("gofaster: the ground distance stays 0 (the game gives no launch from the ground)", one.groundKnockbackDistance == 0f);
+            var ground = new FireSonicBoom { groundKnockbackDistance = 2f };
+            g.Enter(ground);
+            Check("gofaster: a ground distance gets the same boost (2 -> 8 at one stack), so a ground launch would follow the formula too",
+                ground.groundKnockbackDistance == 8f && ground.airKnockbackDistance == 32f);
             g.Stacks = 3;
             var three = new FireSonicBoom();
             g.Enter(three);
@@ -185,6 +189,18 @@ namespace PatchTest
             Check("defib: with no Defib instance nothing is pushed and nothing throws", NoThrow(nova.FixedUpdate));
             Defib.instance = defib;
             Check("defib: none of the patch's own steps threw", DefibHealSources.Errors == 0 && !Logged("a heal source's step threw"));
+            var spare = typeof(SiteTarget).GetMethod("First", Any);
+            var spare2 = typeof(SiteTarget).GetMethod("Second", Any);
+            DefibHealSources.Site("site that stops", () =>
+                DefibHealSources.On(me, typeof(SiteTarget).FullName, "First", Type.EmptyTypes, "SodaBegin", null)
+                && DefibHealSources.On(me, typeof(SiteTarget).FullName, "Missing", Type.EmptyTypes, "SodaBegin", null));
+            DefibHealSources.Site("site that throws", () =>
+                DefibHealSources.On(me, typeof(SiteTarget).FullName, "Second", Type.EmptyTypes, "SodaBegin", null) && SiteTarget.Fail());
+            Check("defib: a site whose later step fails or throws takes its earlier patches off again, so 'left as it was' is true",
+                PatchCount(spare, i => i.Prefixes.Count) == 0 && PatchCount(spare2, i => i.Prefixes.Count) == 0
+                && DefibHealSources.Missed.Count == 2 && DefibHealSources.Missed[0] == "site that stops"
+                && DefibHealSources.Missed[1] == "site that throws (site step failed)" && DefibHealSources.Covered.Count == 4);
+            DefibHealSources.Missed.Clear();
 
             // ---------- Lemurian's Claw's purchase event ----------
             Check("claw: the first run start patches the purchase once and logs one line",

@@ -216,6 +216,14 @@ namespace PatchTest
     using RoR2;
     using ThinkInvisible.TinkersSatchel;
 
+    /// <summary>Methods for the Defib site rollback check: a site patches one, then a later step fails.</summary>
+    public class SiteTarget
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)] public void First() { }
+        [MethodImpl(MethodImplOptions.NoInlining)] public void Second() { }
+        public static bool Fail() => throw new InvalidOperationException("site step failed");
+    }
+
     /// <summary>Stands in for HealthComponent.Heal: records the body on top of Defib's stack when a heal lands.</summary>
     public static class HealSpy
     {
