@@ -8,8 +8,8 @@ It contains none of TinkersSatchel's code or files, and it never changes them.
 
 | Content | Status |
 |---|---|
-| Artifact of Reconfiguration | 0.1.0, being tested |
-| Mostly-Tame Mimic | planned |
+| Artifact of Reconfiguration | 0.1.0, tested in game |
+| Mostly-Tame Mimic | 0.2.0, being tested (off by default) |
 | Scavenger's Rucksack | planned |
 | Gup Ray | planned |
 | Item Drone | planned |
@@ -19,9 +19,14 @@ It contains none of TinkersSatchel's code or files, and it never changes them.
 - Equipment that changes into something else when used (like Trophy Hunter's Tricorn) still changes.
 - Gesture of the Drowned fires equipment at once, so it's used up at once.
 
+**Mostly-Tame Mimic:** a white item. Each Mimic holds a temporary copy of one random item you own, and the copies change every 15 seconds. It favors common items and never copies scrap, consumables or items that summon allies (see `Exclude`). When the Mimic goes, its copies go too.
+- Off by default. With `Enabled = false` it never drops, and Mimics you already hold do nothing.
+- Turrets and minions that copy their owner's items don't get Mimics.
+- Void items count as their base tier.
+
 ## Multiplayer
 
-**Every player needs it, at the same version.** It adds content, so the lobby checks it. The host runs the gameplay.
+**Every player needs it, at the same version.** It adds content, so the lobby checks it. The host runs the gameplay, and the host's settings decide how it plays. A player's own copy of a gameplay setting doesn't matter when they join someone else's game.
 
 ## Install
 
@@ -37,19 +42,28 @@ Needs TinkersSatchel 6.0.1 and the R2API modules listed in `manifest.json`. Put 
 | `[Artifact of Reconfiguration] ExtraSlots` | 2 | Extra equipment slots per player |
 | `[Artifact of Reconfiguration] ExtraEquipmentSpawns` | 3 | Extra equipment barrels or shops per player per stage |
 | `[Artifact of Reconfiguration] MultishopChance` | 0.2 | Chance an extra spawn is a multishop |
+| `[Mostly-Tame Mimic] Enabled` | false | Off: Mimic never drops and Mimics already held do nothing |
+| `[Mostly-Tame Mimic] ScrambleSeconds` | 15 | Seconds between reshuffles (1 to 600) |
+| `[Mostly-Tame Mimic] Spikiness` | 0.8 | How much of each tier sits out a reshuffle: 0 keeps every item you own in the running, 1 keeps one item type per tier |
+| `[Mostly-Tame Mimic] WeightWhite`, `WeightGreen`, `WeightRed`, `WeightBoss`, `WeightLunar`, `WeightOther` | 0.8, 0.2, 0.1, 0.05, 0.05, 0 | How likely each copy is to come from that tier. 0 never picks it |
+| `[Mostly-Tame Mimic] Exclude` | see below | Internal item names Mimic never copies, comma-separated |
 
 The artifact itself is turned on in the lobby, like any artifact.
 
+Mimic's default `Exclude`: `ExtraLife, ExtraLifeConsumed, ExtraLifeVoid, ExtraLifeVoidConsumed, FragileDamageBonus, FragileDamageBonusConsumed, HealingPotion, HealingPotionConsumed, RegeneratingScrap, RegeneratingScrapConsumed, BeetleGland, RoboBallBuddy, MinorConstructOnKill, TitanGoldDuringTP, DroneWeapons, DronesDropDynamite, TreasureCache, TreasureCacheVoid, LowerPricedChests, LowerPricedChestsConsumed, TeleportOnLowHealth, TeleportOnLowHealthConsumed, LowHealthOrbSpawner, LowHealthOrbSpawnerConsumed, VoidMegaCrabItem, VengefulSpirit, PowerCube, PowerOrbSphere, PowerPyramid, MasterBattery, MasterCore, HelpWake`. Scrap, items you only hold for a while, and items the game marks as used up are never copied either.
+
 ## Log lines
 
-At startup: `Tinkers Revived 0.1.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`.
+At startup: `Tinkers Revived 0.2.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = false in this PC's config; the host's setting decides)`.
 
 Lines that mean something is off:
 - **"not applied"** (`Extra equipment slots`, `used-up equipment`, `extra barrels`): the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.
 - **`Art: missing <path>; placeholder used`**: TinkersSatchel's art moved. The game's mystery icon stands in.
-- **`TinkersSatchel's own version is back; ours stays off`**: a newer TinkersSatchel has its own artifact again, so this one does nothing.
+- **`TinkersSatchel's own version is back; ours stays off`** (after `Artifact of Reconfiguration:` or `Mostly-Tame Mimic:`): a newer TinkersSatchel has its own version again, so this one does nothing.
+- **`Mostly-Tame Mimic: Exclude names no item uses: <names>`**: a typo in `Exclude`, or an item from a mod that isn't installed. The other names still work.
+- **`Mostly-Tame Mimic: <step> failed; shown once`** or **`Mimic: reshuffle failed; shown once`**: something unexpected went wrong. Mimic still knows which copies it made, and tries again at the next reshuffle.
 
-With `DebugLog` on: `Reconfiguration: gave 2 extra slots to a player`, `Reconfiguration: used up equipment <name>`, and each stage `Reconfiguration: spawned <n> of <wanted> extra equipment interactables`. Under Sacrifice the line can end with `(under Sacrifice: multishops swapped for barrels <n>, skipped <n>)`.
+With `DebugLog` on: `Reconfiguration: gave 2 extra slots to a player`, `Reconfiguration: used up equipment <name>`, and each stage `Reconfiguration: spawned <n> of <wanted> extra equipment interactables`. Under Sacrifice the line can end with `(under Sacrifice: multishops swapped for barrels <n>, skipped <n>)`. With Mimic on: `Mimic: <holder> now copies <n> item(s), <n> change(s)` at each reshuffle. With Mimic off: `Mostly-Tame Mimic: off, kept out of this run's drops` once per run.
 
 It's free and comes as is, without warranty.
 

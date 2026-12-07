@@ -3,12 +3,13 @@ Installs Tinkers Revived into a Thunderstore Mod Manager profile once Risk of Ra
 manager uses for a release zip:
   BepInEx\plugins\Mentalize-TinkersRevived\TinkersRevived.dll, manifest.json, README.md, CHANGELOG.md
 mods.yml is not touched, so the manager does not list it (BepInEx still loads the plugin).
-Nothing else in the profile changes, except Tinkers Revived's own config file with -DebugLog.
+Nothing else in the profile changes, except Tinkers Revived's own config file with -DebugLog or -Enable.
 
 Run it outside the Claude desktop package, or the files land in Claude's private copy of AppData:
   Invoke-CimMethod Win32_Process Create with
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog]
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "Mostly-Tame Mimic"]
 -DebugLog sets [General] DebugLog = true in that profile's Mentalize.TinkersRevived.cfg (made if missing).
+-Enable sets Enabled = true under each named [section] of that file, adding the section if it's missing. Nothing else changes.
 -ProfileName Default is refused unless -AllowDefault is passed.
 -DryRun runs the checks now, without waiting or copying. A profile that doesn't exist yet is only a note then.
 Log: dist\install.log; the run's last line is "RESULT ok", "RESULT dry run ok" or "RESULT failed: <why>".
@@ -18,6 +19,7 @@ param(
     [string]$Folder = "Mentalize-TinkersRevived",
     [double]$MaxHours = 12,
     [switch]$DebugLog,
+    [string[]]$Enable = @(),
     [switch]$AllowDefault,
     [switch]$DryRun
 )
@@ -60,6 +62,30 @@ function Set-DebugLog([string]$cfg) {
     [IO.File]::WriteAllText($cfg, $text, $utf8)
 }
 
+# Sets Enabled = true under [section] only, adding the key or the section if missing. Every other line stays as it is.
+function Set-SectionEnabled([string]$cfg, [string]$section) {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $lines = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $cfg) { $lines.AddRange([string[]]([IO.File]::ReadAllLines($cfg))) }
+    else { New-Item -ItemType Directory -Force -Path (Split-Path $cfg) | Out-Null }
+    $header = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -eq "[$section]") { $header = $i; break } }
+    if ($header -lt 0) {
+        while ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -eq "") { $lines.RemoveAt($lines.Count - 1) }
+        if ($lines.Count -gt 0) { $lines.Add("") }
+        $lines.Add("[$section]")
+        $lines.Add("Enabled = true")
+    }
+    else {
+        $set = $false
+        for ($i = $header + 1; $i -lt $lines.Count -and -not $lines[$i].TrimStart().StartsWith("["); $i++) {
+            if ($lines[$i] -match '^\s*Enabled\s*=') { $lines[$i] = "Enabled = true"; $set = $true; break }
+        }
+        if (-not $set) { $lines.Insert($header + 1, "Enabled = true") }
+    }
+    [IO.File]::WriteAllText($cfg, (($lines -join "`r`n") + "`r`n"), $utf8)
+}
+
 try {
     $profileDir = Join-Path $env:APPDATA "Thunderstore Mod Manager\DataFolder\RiskOfRain2\profiles\$ProfileName"
     $dll = Join-Path $repo "bin\Release\netstandard2.1\TinkersRevived.dll"
@@ -73,8 +99,10 @@ try {
         if ((Get-Item -LiteralPath $dll).LastWriteTime -lt $newest) { throw "the DLL is older than the source; rebuild" }
     }
 
-    Write-Log ("install: profile '$ProfileName', pid $PID" + $(if ($DebugLog) { ", debug log on" } else { "" }) + $(if ($DryRun) { ", dry run" } else { "" }))
+    Write-Log ("install: profile '$ProfileName', pid $PID" + $(if ($DebugLog) { ", debug log on" } else { "" }) + $(if ($Enable.Count) { ", enable " + ($Enable -join ", ") } else { "" }) + $(if ($DryRun) { ", dry run" } else { "" }))
     if ($ProfileName -eq "Default" -and -not $AllowDefault) { throw "refusing to install into Default without -AllowDefault" }
+    foreach ($section in $Enable) { if ($section -match '[\[\]\r\n]' -or -not $section.Trim()) { throw "not a section name: '$section'" } }
+    $enableNote = ($Enable | ForEach-Object { " and set [$_] Enabled = true" }) -join ""
     $inside = Test-InsideClaudePackage
     if ($inside -and -not $DryRun) { throw "running inside the Claude desktop package; start this through Win32_Process Create" }
     if ($inside) { Write-Log "note: inside the Claude package (fine for a dry run only)" }
@@ -101,7 +129,7 @@ try {
     }
 
     if ($DryRun) {
-        Write-Log ("would copy the DLL and 3 docs to $pluginDir" + $(if ($DebugLog) { " and set DebugLog = true in $cfg" } else { "" }))
+        Write-Log ("would copy the DLL and 3 docs to $pluginDir" + $(if ($DebugLog) { " and set DebugLog = true" } else { "" }) + $enableNote + $(if ($DebugLog -or $Enable.Count) { " in $cfg" } else { "" }))
         Write-Log "RESULT dry run ok"
         exit 0
     }
@@ -140,6 +168,10 @@ try {
     if ($DebugLog) {
         Set-DebugLog $cfg
         Write-Log "set DebugLog = true in $cfg"
+    }
+    foreach ($section in $Enable) {
+        Set-SectionEnabled $cfg $section
+        Write-Log "set [$section] Enabled = true in $cfg"
     }
     Write-Log "RESULT ok"
     exit 0

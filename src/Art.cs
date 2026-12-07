@@ -12,6 +12,7 @@ namespace TinkersRevived
     {
         static AssetBundle bundle;
         static Sprite placeholder;
+        static GameObject placeholderModel;
         static readonly HashSet<string> reported = new HashSet<string>();
 
         // Reads TinkersSatchelPlugin.resources; its Awake runs first because of the hard dependency.
@@ -32,6 +33,18 @@ namespace TinkersRevived
             if (sprite != null) return sprite;
             if (reported.Add(bundlePath)) TinkersRevivedPlugin.Log.LogWarning($"Art: missing {bundlePath}; placeholder used");
             return Placeholder();
+        }
+
+        // Never null unless the game's own mystery model fails to load too (then the item has no pickup model).
+        public static GameObject Prefab(string bundlePath)
+        {
+            var prefab = bundle != null ? bundle.LoadAsset<GameObject>(bundlePath) : null;
+            if (prefab != null) return prefab;
+            if (reported.Add(bundlePath)) TinkersRevivedPlugin.Log.LogWarning($"Art: missing {bundlePath}; placeholder used");
+            if (placeholderModel != null) return placeholderModel;
+            try { placeholderModel = Addressables.LoadAssetAsync<GameObject>(AssetPaths.PlaceholderModel).WaitForCompletion(); }
+            catch (Exception e) { TinkersRevivedPlugin.Log.LogWarning($"Art: placeholder model failed to load ({e.Message})"); }
+            return placeholderModel;
         }
 
         static Sprite Placeholder()

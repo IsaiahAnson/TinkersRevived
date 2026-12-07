@@ -29,5 +29,6 @@ namespace TinkersRevived
         public const string EquipmentBarrelCard = "RoR2/Base/EquipmentBarrel/iscEquipmentBarrel.asset";
         public const string EquipmentMultishopCard = "RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset";
         public const string PlaceholderIcon = "RoR2/Base/Common/MiscIcons/texMysteryIcon.png";
+        public const string PlaceholderModel = "RoR2/Base/Mystery/PickupMystery.prefab";
     }
 }
