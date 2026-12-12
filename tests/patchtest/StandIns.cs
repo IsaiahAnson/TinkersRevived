@@ -27,7 +27,7 @@ namespace RoR2
         public void BuildDropTable() { DropTables++; }
     }
 
-    public class HealthComponent
+    public partial class HealthComponent
     {
         public bool alive { get; set; } = true;
         // Railgunner's push (GoFasterTests.cs): the hit body and the object it's on, compared with the blast's attacker.

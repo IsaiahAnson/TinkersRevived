@@ -398,7 +398,7 @@ namespace PatchTest
                 Check("claw real: the game itself has no listener (the change matters for mods that listen)", listeners.Count == 0);
             });
 
-            // ---------- #26 Nautilus Protocol: why the self-hit is doubled (nothing changed) ----------
+            // ---------- #26 Nautilus Protocol: why the self-hit is doubled (6.0.1's shape; 0.2.7 changes it, see IntentTests) ----------
             int Loc(Cil.Instruction i) => i.Operand is Cil.VariableDefinition v ? v.Index
                 : i.OpCode.Name.Length == 7 && char.IsDigit(i.OpCode.Name[6]) ? i.OpCode.Name[6] - '0' : -1;
             Real("gaps real: Nautilus Protocol, Pinball Wizard and the Bulwark Drone", Plugin("TinkersSatchel.dll"), m =>
@@ -424,7 +424,7 @@ namespace PatchTest
                     blast >= 4 && Loc(det[blast - 4]) == halfLocal && det[blast - 4].OpCode.Name.StartsWith("ldloc") && Name(blast - 2) == "get_detDamage"
                     && det[blast - 1].OpCode.Code == Cil.Code.Mul);
 
-                // ---------- #27 Pinball Wizard and Phase Round (nothing changed) ----------
+                // ---------- #27 Pinball Wizard and Phase Round (6.0.1's shape; 0.2.7 changes it, see IntentTests) ----------
                 var bouncers = AllTypes(m).SelectMany(t => t.Methods).Where(md => Calls(md).Any(c => c.Name == "OnBounce" && c.DeclaringType.Name == "PinballProjectileController"))
                     .Select(md => md.Name).OrderBy(x => x).ToList();
                 Check("pinball real: a projectile only bounces from an impact explosion or a single-target impact (the two hooks that call OnBounce)",

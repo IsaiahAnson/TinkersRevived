@@ -9,11 +9,11 @@ using RoR2;
 
 namespace RoR2
 {
-    public class DamageInfo { public float damage; }
+    public partial class DamageInfo { public float damage; }
 
     /// <summary>Game 1.5.1's shape: PerformDamage hands the hits to PerformDamageServer, which deals the damage (a void call
     /// finishing the DamageInfo, then ldloc healthComponent; ldloc damageInfo; TakeDamage per hit, then the on-hit events).</summary>
-    public static class OverlapAttack
+    public partial class OverlapAttack
     {
         public static int OnHits;
 

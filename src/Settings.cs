@@ -20,7 +20,7 @@ namespace TinkersSatchelUnofficialPatch
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
-            BrokenDroneEffects = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
+            BrokenDroneEffects = true, NautilusExactSelfHit = true, PinballPhaseRound = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
             TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true,
             RecombobulatorStagePrice = false, SpeedispenserTopUp = false, AntiAirDeathQuotes = false, PackBoxGhost = false;
 
@@ -77,6 +77,16 @@ namespace TinkersSatchelUnofficialPatch
             (Gaps, "BrokenDroneEffects", true,
                 "Broken Bulwark Drone: TinkersSatchel's broken drone has no smoke or sparks. On: it gets a copy of the game's own broken-drone " +
                 "smoke and sparks, taken from the broken Gunner Drone. Visuals only. Every PC: each PC spawns its own copy of the drone."),
+            (Gaps, "NautilusExactSelfHit", true,
+                "Nautilus Protocol: a detonation should cost the pinged drone 50% of its maximum health, as the item's text says, but the self-hit " +
+                "also went through the drone's own damage items and debuffs (Crowbar, Focus Crystal, Delicate Watch, Death Mark and others), so a " +
+                "drone holding items (Engineer's turrets copy his) lost more. On: the self-hit skips the game's damage sum and takes exactly 50% " +
+                "of the drone's full health (health plus shield). The blast on enemies is unchanged. Host only: detonations run there."),
+            (Gaps, "PinballPhaseRound", true,
+                "Pinball Wizard on Commando's Phase Round: the round never bounced; it only got Pinball's melee roll, a ball fired from Commando. " +
+                "On: the first enemy each round passes through starts Pinball's bullet bounces, the same as a bullet's hit (with TinkersSatchel's " +
+                "numbers: up to 3 bounces, +2 per stack, each needing a 15% roll and dealing half the round's damage to another enemy in sight " +
+                "within 200 m), and the melee ball no longer rolls for it. Host only: the round's hits run there."),
             (GoFaster, "GoFasterHuntressBlink", true,
                 "Go-Faster Stripes on Huntress: TinkersSatchel looks up Blink and Phase Blink by names game 1.5.x no longer uses, so both got " +
                 "their own Go-Faster boost and the generic speed buff on top. On: both count as handled, so they get only their own boost. " +
@@ -156,6 +166,8 @@ namespace TinkersSatchelUnofficialPatch
             s.DefibHealSources = values["DefibHealSources"];
             s.ClawPurchaseEvent = values["ClawPurchaseEvent"];
             s.BrokenDroneEffects = values["BrokenDroneEffects"];
+            s.NautilusExactSelfHit = values["NautilusExactSelfHit"];
+            s.PinballPhaseRound = values["PinballPhaseRound"];
             s.GoFasterHuntressBlink = values["GoFasterHuntressBlink"];
             s.GoFasterSurvivorBoosts = values["GoFasterSurvivorBoosts"];
             s.GoFasterIceWallLaunchPad = values["GoFasterIceWallLaunchPad"];
@@ -178,7 +190,8 @@ namespace TinkersSatchelUnofficialPatch
             ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
             ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
             ("WranglerRechargeBoost", WranglerRechargeBoost), ("GoFasterRexLaunch", GoFasterRexLaunch), ("DefibHealSources", DefibHealSources),
-            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
+            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects),
+            ("NautilusExactSelfHit", NautilusExactSelfHit), ("PinballPhaseRound", PinballPhaseRound), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
             ("GoFasterSurvivorBoosts", GoFasterSurvivorBoosts), ("GoFasterIceWallLaunchPad", GoFasterIceWallLaunchPad),
             ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon),
             ("RecombobulatorStagePrice", RecombobulatorStagePrice), ("SpeedispenserTopUp", SpeedispenserTopUp),
