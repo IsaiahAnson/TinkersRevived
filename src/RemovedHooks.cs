@@ -600,7 +600,7 @@ namespace TinkersSatchelUnofficialPatch
             (ci.opcode == OpCodes.Callvirt || ci.opcode == OpCodes.Call) && ci.operand is MethodInfo m && m.Name == "TakeDamage" && m.ReturnType == typeof(void)
             && m.DeclaringType?.FullName == "RoR2.HealthComponent" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.FullName == "RoR2.DamageInfo";
 
-        static bool IsLoadLocal(CodeInstruction ci) =>
+        internal static bool IsLoadLocal(CodeInstruction ci) =>
             ci.opcode == OpCodes.Ldloc || ci.opcode == OpCodes.Ldloc_S || ci.opcode == OpCodes.Ldloc_0 || ci.opcode == OpCodes.Ldloc_1
             || ci.opcode == OpCodes.Ldloc_2 || ci.opcode == OpCodes.Ldloc_3;
 

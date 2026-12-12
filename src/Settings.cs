@@ -12,11 +12,13 @@ namespace TinkersSatchelUnofficialPatch
     public sealed class Settings
     {
         public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
-        public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks";
+        public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks",
+            Gaps = "5. Unfinished item parts";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
-            WranglerRechargeBoost = true;
+            WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
+            BrokenDroneEffects = true;
 
         public static Settings Defaults() => new Settings();
 
@@ -53,6 +55,21 @@ namespace TinkersSatchelUnofficialPatch
                 "How Wrangler's replacement changes the skill recharge of the turrets and drones it reaches. On: recharge runs 1.4 times as fast " +
                 "at one stack (+0.4 per extra stack), the same bonus the item gives their attack speed. Off: TinkersSatchel 6.0.1's own numbers, " +
                 "which multiply recharge by 0.4 at one stack and so slow it down. Only used with RemovedHookReplacements. Every PC."),
+            (Gaps, "GoFasterRexLaunch", true,
+                "Go-Faster Stripes on REX: TinkersSatchel's boost raised the launch speed of DIRECTIVE: Disperse and Bramble Volley by only the " +
+                "square root of the boost (1.41 times at one stack). On: the launch speed rises by the whole boost, as the item's config text " +
+                "gives it (2 times at one stack with the default numbers). Only REX's own launch in the air changes: the game gives no launch " +
+                "from the ground, and the push on enemies is untouched. Every PC: each REX's launch runs on its player's PC."),
+            (Gaps, "DefibHealSources", true,
+                "Defibrillator: four heal sources had none of its hooks around them, so they never crit or rolled with the wrong body. On: each " +
+                "rolls for the body that caused the heal: a Drone command's healing nova (the drone), a minion that heals its owner by hitting " +
+                "(the minion), Remote Caffeinator sodas (the body that bought them) and the Nameless boss health bar healing itself. Host only: heals run there."),
+            (Gaps, "ClawPurchaseEvent", true,
+                "Lemurian's Claw: run the game's global purchase event when the Claw buys a chest, as a normal purchase does, so anything that " +
+                "reacts to every purchase sees the Claw's too. Host only: the Claw's purchase runs there."),
+            (Gaps, "BrokenDroneEffects", true,
+                "Broken Bulwark Drone: TinkersSatchel's broken drone has no smoke or sparks. On: it gets a copy of the game's own broken-drone " +
+                "smoke and sparks, taken from the broken Gunner Drone. Visuals only. Every PC: each PC spawns its own copy of the drone."),
         };
 
         public static Settings Load(string path)
@@ -70,6 +87,10 @@ namespace TinkersSatchelUnofficialPatch
             s.HandlerLookup = values["HandlerLookup"];
             s.RemovedHookReplacements = values["RemovedHookReplacements"];
             s.WranglerRechargeBoost = values["WranglerRechargeBoost"];
+            s.GoFasterRexLaunch = values["GoFasterRexLaunch"];
+            s.DefibHealSources = values["DefibHealSources"];
+            s.ClawPurchaseEvent = values["ClawPurchaseEvent"];
+            s.BrokenDroneEffects = values["BrokenDroneEffects"];
             return s;
         }
 
@@ -78,7 +99,8 @@ namespace TinkersSatchelUnofficialPatch
             ("SkipOutdatedHooks", SkipOutdatedHooks), ("ItemSetupIsolation", ItemSetupIsolation), ("HandlerLookup", HandlerLookup),
             ("ItemTextRefresh", ItemTextRefresh), ("AutoConfigUpdate", AutoConfigUpdate), ("TauntStaleTarget", TauntStaleTarget),
             ("IcarusMissingMaster", IcarusMissingMaster), ("HeadsetNoInventory", HeadsetNoInventory), ("RemovedHookReplacements", RemovedHookReplacements),
-            ("WranglerRechargeBoost", WranglerRechargeBoost),
+            ("WranglerRechargeBoost", WranglerRechargeBoost), ("GoFasterRexLaunch", GoFasterRexLaunch), ("DefibHealSources", DefibHealSources),
+            ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"));

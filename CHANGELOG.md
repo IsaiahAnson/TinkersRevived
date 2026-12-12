@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.3 (not published)
+
+Four parts of items that TinkersSatchel's author left unfinished. Each is its own setting in the new section `5. Unfinished item parts`, on by default, and is set up at the first run start. Offline checks only; not tested in game yet.
+
+- Go-Faster Stripes on REX: the launch speed from DIRECTIVE: Disperse and Bramble Volley now grows by the item's whole boost, as its config text gives it (2 times at one stack with the default numbers), instead of the square root of it (1.41 times) (`GoFasterRexLaunch`, #23). Only REX's own launch in the air changes. Every PC.
+- Defibrillator: four heal sources now roll its crit for the body that caused the heal: a Drone command's healing nova, a minion that heals its owner by hitting, Remote Caffeinator sodas and the Nameless boss health bar (`DefibHealSources`, #24). Host only.
+- Lemurian's Claw: a chest bought with the Claw now runs the game's global purchase event, as a normal purchase does (`ClawPurchaseEvent`, #25). Host only.
+- Broken Bulwark Drone: each one that spawns gets a copy of the game's own broken-drone smoke and sparks, taken from the broken Gunner Drone (`BrokenDroneEffects`, #28). Visuals only. Every PC.
+- Looked at, nothing changed: Nautilus Protocol's doubled self-hit is right (the game halves damage between allies, #26), and Pinball Wizard on Commando's Phase Round is left as it is until its bounce is decided (#27).
+
 ## 0.2.2 (not published)
 
 - Timelost Rum's melee copies: game 1.5.1 moved melee damage from `OverlapAttack.PerformDamage` to `PerformDamageServer`, so the IL hook that queues the copies no longer fits, and Timelost Rum's setup stopped there with its 14 later hooks left out (#21). That setup now runs to the end, and TinkersSatchel's own melee step runs in `PerformDamageServer`, right before each hit's damage, where the hook placed it. Host only, as before. The step is added next to the hit's own code, which stays as it was, so other patches that look for that code still find it. This only happens where the game's `PerformDamage` no longer deals the damage itself; on a version where it still does, TinkersSatchel's own hook runs. If `PerformDamageServer` isn't the expected shape, one line says melee hits don't get Rum copies and the rest of the item still loads.

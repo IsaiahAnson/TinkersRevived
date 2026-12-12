@@ -80,6 +80,10 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.HeadsetNoInventory) Guarded("Headset no inventory", () => HeadsetNoInventory.Apply(h, mod));
             RemovedHooks.WranglerBoost = plan.WranglerRechargeBoost;
             if (plan.RemovedHookReplacements) Guarded("Removed hooks", () => ApplyRemovedHooks(h, mod));
+            if (plan.GoFasterRexLaunch) Guarded("Go-Faster REX launch", () => GoFasterRexLaunch.Apply(h, mod, GameAssembly()));
+            if (plan.DefibHealSources) Guarded("Defib heal sources", () => DefibHealSources.Apply(h, mod, GameAssembly()));
+            if (plan.ClawPurchaseEvent) Guarded("Claw purchase event", () => ClawPurchaseEvent.Apply(h, mod, GameAssembly()));
+            if (plan.BrokenDroneEffects) Guarded("Broken drone effects", () => BrokenDroneEffects.Apply(h, mod, GameAssembly()));
         }
 
         // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
@@ -126,7 +130,7 @@ namespace TinkersSatchelUnofficialPatch
     public sealed class Plan
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
-            HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true;
+            HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects;
         public readonly List<string> StepAside = new List<string>();
 
         // The hook guard also spots the language hook, so it is needed for either change.
@@ -148,6 +152,11 @@ namespace TinkersSatchelUnofficialPatch
             p.HandlerLookup = s.HandlerLookup;
             p.RemovedHookReplacements = s.RemovedHookReplacements;
             p.WranglerRechargeBoost = s.WranglerRechargeBoost;
+            // CompatShield has none of these either: they finish parts of items their author left undone.
+            p.GoFasterRexLaunch = s.GoFasterRexLaunch;
+            p.DefibHealSources = s.DefibHealSources;
+            p.ClawPurchaseEvent = s.ClawPurchaseEvent;
+            p.BrokenDroneEffects = s.BrokenDroneEffects;
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;
