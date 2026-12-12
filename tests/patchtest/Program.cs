@@ -690,12 +690,13 @@ namespace PatchTest
             // Only names are read here, so a disabled copy (.old) is fine. The newest build wins: an installed copy, a disabled
             // one, or the CompatShield project's own build next to this repo (Default's disabled copy can be weeks older).
             var patchers = Path.Combine(profile, "patchers");
-            var sibling = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                @"..\..\..\..\..\..\ror2-compat-shield\bin\Release\netstandard2.1\CompatShield.dll"));
+            // The CompatShield project next to this repo, under either folder name it is cloned as.
+            var siblings = new[] { "ror2-compat-shield", "CompatShield" }.Select(d => Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                @"..\..\..\..\..\..", d, @"bin\Release\netstandard2.1\CompatShield.dll"))).Where(File.Exists).ToArray();
             var csDll = Environment.GetEnvironmentVariable("PATCHTEST_COMPATSHIELD")
                 ?? (Directory.Exists(patchers) ? new[] { "CompatShield.dll", "CompatShield.dll.old" }
                         .SelectMany(f => Directory.GetFiles(patchers, f, SearchOption.AllDirectories)) : Enumerable.Empty<string>())
-                    .Concat(File.Exists(sibling) ? new[] { sibling } : new string[0])
+                    .Concat(siblings)
                     .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
             if (csDll != null) Console.WriteLine("      CompatShield build read: " + Path.GetFileName(Path.GetDirectoryName(csDll)) + "/" + Path.GetFileName(csDll));
             Real("stepaside real: CompatShield's names", csDll, m =>

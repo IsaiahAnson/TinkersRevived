@@ -4,7 +4,7 @@
 
 One more visual in section `7. Missing visuals`, on by default. TinkersSatchel gives its items display rules (where each item shows on a survivor's body) for the 13 survivors it knew, so on the survivors added since, none of its items show. Seeker is the first to get them. Visuals only, every PC. Offline checks only; not tested in game yet.
 
-- Item displays on Seeker: Seeker shows each TinkersSatchel item it holds, 31 items and equipment in all, each with one rule in TinkersSatchel's own shape: its own display model on one of Seeker's bones, with a position, angle and size. 22 were placed by hand in game; the other 9 are first placements, looked at in game but not fine-tuned. The rules go into TinkersSatchel's own display lists at the end of its plugin start (not at the first run start), so the game reads them with TinkersSatchel's other rules. An item turned off in TinkersSatchel's config gets none, and a rule TinkersSatchel already has for Seeker is kept (`NewSurvivorDisplays`, #31).
+- Item displays on Seeker: Seeker shows each TinkersSatchel item it holds, 31 items and equipment in all, each with one rule in TinkersSatchel's own shape: its own display model on one of Seeker's bones, with a position, angle and size. 22 were placed by hand in game; the other 9 are first placements, looked at in game but not fine-tuned. The rules go into TinkersSatchel's own display lists during its plugin start, right after it sets its items up (not at the first run start), so the game reads them with TinkersSatchel's other rules. An item turned off in TinkersSatchel's config gets none, and a rule TinkersSatchel already has for Seeker is kept (`NewSurvivorDisplays`, #31).
 
 ## 0.2.7 (not published)
 
