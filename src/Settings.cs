@@ -21,7 +21,7 @@ namespace TinkersSatchelUnofficialPatch
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
             BrokenDroneEffects = true, NautilusExactSelfHit = true, PinballPhaseRound = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
-            TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true,
+            TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true, NewSurvivorDisplays = true,
             RecombobulatorStagePrice = false, SpeedispenserTopUp = false, AntiAirDeathQuotes = false, PackBoxGhost = false;
 
         /// <summary>The Go Faster numbers, by key (see Numbers).</summary>
@@ -112,6 +112,10 @@ namespace TinkersSatchelUnofficialPatch
                 "Cardboard Box: while it holds something, the equipment slot shows a closed-box picture with no background. On: the picture " +
                 "is drawn over the game's equipment background, like the open-box icon. The boxed ally's card keeps its picture. Needs " +
                 "RemovedHookReplacements, which shows it. Visuals only. Every PC."),
+            (Visuals, "NewSurvivorDisplays", true,
+                "Item displays on newer survivors: TinkersSatchel shows its items on the 13 survivors it knew, and on none of the ones added " +
+                "since. On: Seeker shows each TinkersSatchel item it holds, placed by hand in game. Set up as TinkersSatchel sets up its " +
+                "items. Visuals only. Every PC: each PC builds its own displays."),
             (Ideas, "RecombobulatorStagePrice", false,
                 "Quantum Recombobulator: a rerolled interactable is priced with the run's difficulty at the moment of the reroll, so late in a " +
                 "stage it costs more than the stage's own chests. On: it gets the price the rest of the stage has (the difficulty when the " +
@@ -174,6 +178,7 @@ namespace TinkersSatchelUnofficialPatch
             s.TauntVisuals = values["TauntVisuals"];
             s.ChestplateMaterial = values["ChestplateMaterial"];
             s.PackBoxClosedIcon = values["PackBoxClosedIcon"];
+            s.NewSurvivorDisplays = values["NewSurvivorDisplays"];
             s.RecombobulatorStagePrice = values["RecombobulatorStagePrice"];
             s.SpeedispenserTopUp = values["SpeedispenserTopUp"];
             s.AntiAirDeathQuotes = values["AntiAirDeathQuotes"];
@@ -193,7 +198,7 @@ namespace TinkersSatchelUnofficialPatch
             ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects),
             ("NautilusExactSelfHit", NautilusExactSelfHit), ("PinballPhaseRound", PinballPhaseRound), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
             ("GoFasterSurvivorBoosts", GoFasterSurvivorBoosts), ("GoFasterIceWallLaunchPad", GoFasterIceWallLaunchPad),
-            ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon),
+            ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon), ("NewSurvivorDisplays", NewSurvivorDisplays),
             ("RecombobulatorStagePrice", RecombobulatorStagePrice), ("SpeedispenserTopUp", SpeedispenserTopUp),
             ("AntiAirDeathQuotes", AntiAirDeathQuotes), ("PackBoxGhost", PackBoxGhost),
         };

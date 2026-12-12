@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.7). Not published anywhere.
+**Status:** private test build (0.2.8). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -115,11 +115,12 @@ Go-Faster Stripes boosts a list of utility skills it knows by name, and gives ev
 
 Tested: offline checks only; not tested in game yet.
 
-**Missing visuals** (since 0.2.5)
-Three small visuals TinkersSatchel 6.0.1 left plain or rough. Each has its own setting in section `7. Missing visuals`, is set up at the first run start, and uses only the game's own icons, effects and materials. Visuals only: nothing about the items' effects or numbers changes. Who needs it: every PC, because each PC draws its own HUD and effects.
+**Missing visuals** (since 0.2.5; item displays since 0.2.8)
+Four visuals TinkersSatchel 6.0.1 left plain, rough or missing. Each has its own setting in section `7. Missing visuals`. The first three are set up at the first run start and use only the game's own icons, effects and materials. Visuals only: nothing about the items' effects or numbers changes. Who needs it: every PC, because each PC draws its own HUD, effects and item displays.
 - **Taunt.** Macho Moustache, Engineer's Chaff and the Bulwark Drone taunt enemies with a debuff that shows the game's plain white crossed-swords icon, and a taunted enemy has no marker. What this changes: the debuff shows the game's War Cry face in orange-red, and each taunted body gets a copy of Merc's Expose ring in the same orange-red (its dark backdrop as it is) while the debuff lasts. The ring comes and goes through the game's own temporary-effect update, the way Expose does, and is sized to each body. Each PC shows it from the debuff the host already syncs, so there's nothing new on the network. Turn it off: `TauntVisuals = false`.
 - **Chestplate.** Its plate uses the game's small-chest material, which forces shiny spots onto it. What this changes: the plate gets a copy of that material with the forced shine off. The game's own chests are left as they are. Turn it off: `ChestplateMaterial = false`.
 - **Cardboard Box.** While the box holds something, the equipment slot shows a closed-box picture with no background, so it doesn't look like an equipment icon. What this changes: the picture is drawn once over the game's equipment background, at the open-box icon's size, and the slot shows that. The boxed ally's card keeps TinkersSatchel's own picture. It is shown through the Cardboard Box replacement above, so it needs `RemovedHookReplacements` and turns itself off (with a log line) without it. Turn it off: `PackBoxClosedIcon = false`.
+- **Item displays on newer survivors** (since 0.2.8). TinkersSatchel gives its items display rules (where each item shows on a survivor's body) for the 13 survivors it knew; the survivors added since show none of them. What this changes: Seeker shows each TinkersSatchel item it holds, 31 items and equipment in all, each with one rule in TinkersSatchel's own shape: its own display model on one of Seeker's bones, with a position, angle and size. 22 were placed by hand in game; the other 9 are first placements, looked at in game but not fine-tuned. The rules go into TinkersSatchel's own display lists during its plugin start, right after it sets its items up (not at the first run start), so the game reads them with TinkersSatchel's other rules. An item turned off in TinkersSatchel's config gets none, and a rule TinkersSatchel already has for Seeker is kept. Only Seeker for now. Turn it off: `NewSurvivorDisplays = false`.
 
 Looked at, nothing changed: Spare Drone Parts on the Bulwark Drone. TinkersSatchel 6.0.1 already has display rules for it; round 3 checks that the part shows.
 
@@ -162,6 +163,7 @@ Tested: offline checks only; not tested in game yet.
 | `TauntVisuals` | true | The Taunt debuff shows the game's War Cry face in orange-red, and each taunted body gets an orange-red copy of Merc's Expose ring while it lasts. Every PC. |
 | `ChestplateMaterial` | true | Chestplate's plate gets a copy of the game's small-chest material with the forced shine off. Every PC. |
 | `PackBoxClosedIcon` | true | Cardboard Box's closed-box picture in the equipment slot is drawn over the game's equipment background. Needs `RemovedHookReplacements`. Every PC. |
+| `NewSurvivorDisplays` | true | Seeker shows each TinkersSatchel item it holds on its body (31 items and equipment), as TinkersSatchel does for the survivors it knew. Visuals only. Every PC. |
 | `RecombobulatorStagePrice` | false | A rerolled interactable, and a rerolled multishop's terminals, cost what the rest of the stage costs (the difficulty when the stage began). Host only. |
 | `SpeedispenserTopUp` | false | Engineer's Speedispenser tops its speed boost back up to 15 s for the used part of a charge (at least 0.1). The host's setting for the cost; each PC's for its own prompt. |
 | `AntiAirDeathQuotes` | false | With Artifact of Suppression on, a player who dies in the air gets one of three quotes of its own. The host picks; every PC with this patch can show it. |
@@ -171,7 +173,7 @@ Tested: offline checks only; not tested in game yet.
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
-- It adds no art of its own. The visuals in section `7. Missing visuals` and the Cardboard Box preview reuse the game's own icons, effects and materials.
+- It adds no art of its own. The visuals in section `7. Missing visuals` and the Cardboard Box preview reuse the game's own icons, effects and materials, and the item displays on Seeker reuse TinkersSatchel's own display models; the patch only says where on Seeker each one sits.
 - It doesn't change TinkersSatchel's settings or turn items on; that stays in TinkersSatchel's config. The numbers it changes are Wrangler's recharge (`WranglerRechargeBoost`), Go-Faster Stripes' REX launch (`GoFasterRexLaunch`), Nautilus Protocol's self-hit on its drone (`NautilusExactSelfHit`) and Go-Faster Stripes on the newer survivors and Artificer (section `6. Go Faster`), and, only when turned on, the Recombobulator's reroll price and the Speedispenser's top-up (section `8. Optional ideas`), each with its own setting.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
@@ -189,6 +191,7 @@ Tested: offline checks only; not tested in game yet.
 - **The Cardboard Box picture** is the 128 px closed-box sprite scaled up onto the 256 px background, so it looks a little softer than the open-box icon. A sharp one would need new art.
 - **The Speedispenser top-up for other players.** The boost's seconds left are only known on the host, so another player's PC offers the top-up whenever the dispenser holds 0.1 of a charge. The host charges the real cost and does nothing if the dispenser holds less. The "Top up speed boost" prompt is English in every language.
 - **The Suppression quotes** are English in every language. A PC without this patch would show the quote's token name instead of the line, which is one more reason every player needs it.
+- **Item displays on Seeker.** Nine of the 31 places are first placements, not fine-tuned one by one, so one may clip into the body or float a little. Only Seeker so far; the other survivors added since TinkersSatchel 6.0.1 still show none of its items.
 - **The Cardboard Box preview** keeps the object's rotation, as TinkersSatchel places it. A drone or turret is put on the nearest safe ground when it's placed, so it can land a little off its preview; anything packed with it is placed at its own offset from the landing spot.
 
 ## Install

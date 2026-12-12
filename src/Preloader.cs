@@ -94,12 +94,19 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.TauntVisuals) Guarded("Taunt visuals", () => TauntVisuals.Apply(h, mod, GameAssembly()));
             if (plan.ChestplateMaterial) Guarded("Chestplate material", () => ChestplateMaterial.Apply(h, mod, GameAssembly()));
             if (plan.PackBoxClosedIcon) Guarded("Cardboard Box icon", () => PackBoxClosedIcon.Apply(h, mod, GameAssembly()));
+            if (plan.NewSurvivorDisplays) Guarded("Item displays on newer survivors", () => ItemDisplays.Apply(h, mod, GameAssembly()));
             if (plan.RecombobulatorStagePrice) Guarded("Recombobulator stage price", () => RerollStagePrice.Apply(h, mod, GameAssembly()));
             if (plan.SpeedispenserTopUp) Guarded("Speedispenser top-up", () => SpeedispenserTopUp.Apply(h, mod, GameAssembly()));
             // The quotes' text goes in on every PC, so a client can show the quote its host picked.
             Guarded("Anti-Air death quotes text", () => AntiAirDeathQuotes.Text(GameAssembly()));
             if (plan.AntiAirDeathQuotes) Guarded("Anti-Air death quotes", () => AntiAirDeathQuotes.Apply(h, mod, GameAssembly()));
             if (plan.PackBoxGhost) Guarded("Cardboard Box preview", () => PackBoxGhost.Apply(h, mod, GameAssembly()));
+            Guarded("Caller check", () =>
+            {
+                var bad = PatchedCallerReaders(mod);
+                if (bad.Count > 0)
+                    Log.LogError($"A patch sits on {string.Join(", ", bad)}, which finds TinkersSatchel's item classes by its caller: on this game TinkersSatchel's items can go missing. Turn this patch's newest settings off one at a time, or remove the other mod that patches it, and report this line");
+            });
         }
 
         // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
@@ -117,6 +124,33 @@ namespace TinkersSatchelUnofficialPatch
         {
             var key = RemovedHooks.KeyOf(hook);
             if (key != null && hook.Target != null && replacements.TryGetValue(key, out var set)) set(hook.Target, on);
+        }
+
+        /// <summary>Module's methods that find TinkersSatchel's classes through Assembly.GetCallingAssembly.</summary>
+        internal static readonly string[] CallerReaders = { "InitAll", "InitDirect", "InitModules" };
+
+        /// <summary>The caller-reading methods a Harmony patch sits on, by name: TinkersSatchelPlugin.Awake (it calls InitAll,
+        /// so a patch there changes the caller InitAll sees) and Module's Init methods. Empty when all is well. On the game's
+        /// Mono such a patch means no module class is found and every TinkersSatchel item goes missing.</summary>
+        internal static List<string> PatchedCallerReaders(Assembly mod)
+        {
+            const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            var found = new List<string>();
+            void Look(Type type, Func<MethodInfo, bool> which)
+            {
+                if (type == null) return;
+                foreach (var m in type.GetMethods(any).Where(which))
+                {
+                    HarmonyLib.Patches info;
+                    try { info = Harmony.GetPatchInfo(m); }
+                    catch (Exception) { continue; }
+                    if (info != null && info.Prefixes.Count + info.Postfixes.Count + info.Transpilers.Count + info.Finalizers.Count > 0)
+                        found.Add(type.Name + "." + m.Name);
+                }
+            }
+            Look(mod?.GetType(ItemDisplays.PluginType), m => m.Name == "Awake");
+            Look(mod?.GetType(ItemDisplays.LoopType), m => CallerReaders.Contains(m.Name));
+            return found.Distinct().ToList();
         }
 
         static void Guarded(string what, Action apply)
@@ -147,7 +181,7 @@ namespace TinkersSatchelUnofficialPatch
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
             HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects, NautilusExactSelfHit, PinballPhaseRound,
-            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon,
+            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon, NewSurvivorDisplays,
             RecombobulatorStagePrice, SpeedispenserTopUp, AntiAirDeathQuotes, PackBoxGhost;
         public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
@@ -185,6 +219,7 @@ namespace TinkersSatchelUnofficialPatch
             p.TauntVisuals = s.TauntVisuals;
             p.ChestplateMaterial = s.ChestplateMaterial;
             p.PackBoxClosedIcon = s.PackBoxClosedIcon;
+            p.NewSurvivorDisplays = s.NewSurvivorDisplays;
             // Optional ideas, off by default: CompatShield has none of them.
             p.RecombobulatorStagePrice = s.RecombobulatorStagePrice;
             p.SpeedispenserTopUp = s.SpeedispenserTopUp;

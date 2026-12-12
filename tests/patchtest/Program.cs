@@ -24,7 +24,7 @@ namespace PatchTest
     public static partial class Program
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster", "visuals", "ideas", "intent" };
+        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster", "visuals", "ideas", "intent", "displays" };
 
         static int failures, skips;
         static readonly List<string> logs = new List<string>();
@@ -77,6 +77,7 @@ namespace PatchTest
                     case "visuals": Visuals(); break;
                     case "ideas": Ideas(); break;
                     case "intent": Intent(); break;
+                    case "displays": Displays(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -689,12 +690,13 @@ namespace PatchTest
             // Only names are read here, so a disabled copy (.old) is fine. The newest build wins: an installed copy, a disabled
             // one, or the CompatShield project's own build next to this repo (Default's disabled copy can be weeks older).
             var patchers = Path.Combine(profile, "patchers");
-            var sibling = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                @"..\..\..\..\..\..\ror2-compat-shield\bin\Release\netstandard2.1\CompatShield.dll"));
+            // The CompatShield project next to this repo, under either folder name it is cloned as.
+            var siblings = new[] { "ror2-compat-shield", "CompatShield" }.Select(d => Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                @"..\..\..\..\..\..", d, @"bin\Release\netstandard2.1\CompatShield.dll"))).Where(File.Exists).ToArray();
             var csDll = Environment.GetEnvironmentVariable("PATCHTEST_COMPATSHIELD")
                 ?? (Directory.Exists(patchers) ? new[] { "CompatShield.dll", "CompatShield.dll.old" }
                         .SelectMany(f => Directory.GetFiles(patchers, f, SearchOption.AllDirectories)) : Enumerable.Empty<string>())
-                    .Concat(File.Exists(sibling) ? new[] { sibling } : new string[0])
+                    .Concat(siblings)
                     .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
             if (csDll != null) Console.WriteLine("      CompatShield build read: " + Path.GetFileName(Path.GetDirectoryName(csDll)) + "/" + Path.GetFileName(csDll));
             Real("stepaside real: CompatShield's names", csDll, m =>
@@ -726,8 +728,8 @@ namespace PatchTest
                     && text.Contains("[8. Optional ideas]"));
                 Check("settings: the four optional ideas are in their own section, off by default",
                     Settings.All.Where(e => e.section == Settings.Ideas).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "RecombobulatorStagePrice=False", "SpeedispenserTopUp=False", "AntiAirDeathQuotes=False", "PackBoxGhost=False" }));
-                Check("settings: the three visuals are in their own section, on by default",
-                    Settings.All.Where(e => e.section == Settings.Visuals).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "TauntVisuals=True", "ChestplateMaterial=True", "PackBoxClosedIcon=True" }));
+                Check("settings: the four visuals are in their own section, on by default",
+                    Settings.All.Where(e => e.section == Settings.Visuals).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "TauntVisuals=True", "ChestplateMaterial=True", "PackBoxClosedIcon=True", "NewSurvivorDisplays=True" }));
                 Check("settings: every setting is written with its default", Settings.All.All(e => text.Contains(e.key + " = " + (e.value ? "true" : "false"))));
                 Check("settings: the summary lists the same settings as the file", Settings.All.Select(e => e.key).SequenceEqual(s.Values().Select(v => v.key)));
                 Check("settings: each description says who needs it", Settings.All.All(e => e.description.Contains("Every PC") || e.description.IndexOf("host", StringComparison.OrdinalIgnoreCase) >= 0));
@@ -836,7 +838,7 @@ namespace PatchTest
                     adder?.BaseType?.FullName == "UnityEngine.MonoBehaviour"
                     && Calls(awake).Any(c => c.Name == "Instantiate") && Calls(awake).Any(c => c.Name == "get_scene") && Calls(awake).Any(c => c.Name == "IsValid"));
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
-                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "NautilusExactSelfHit", "PinballPhaseRound", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon",
+                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "NautilusExactSelfHit", "PinballPhaseRound", "ItemDisplays", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon",
                     "RerollStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply")))
                     && reached.Any(r => r.DeclaringType.Name == "AntiAirDeathQuotes" && r.Name == "Text"));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
@@ -869,6 +871,12 @@ namespace PatchTest
                 Check("loadpath: the walk sees Phase Round's hit listener as Unity work (control for the check above)",
                     UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.PinballPhaseRound"), "UnityListen") },
                         new HashSet<Cecil.MethodDefinition>()).Any(x => x.Contains("AddListener")));
+                Check("loadpath: the item displays' filling, rule building and prefab lookup aren't on the load path (they run at the end of TinkersSatchel's plugin start)",
+                    !reached.Any(r => r.DeclaringType.Name == "ItemDisplays" && r.Name != "Apply" && r.Name != "Resolve" && !r.Name.StartsWith("<Resolve>") && r.Name != "RulesFieldOf" && r.Name != ".cctor")
+                    && !reached.Any(r => r.DeclaringType.Name == "SeekerDisplays" && r.Name != ".cctor"));
+                Check("loadpath: the walk sees the displays' rule building as Unity work (control for the check above)",
+                    UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.ItemDisplays"), "Make") },
+                        new HashSet<Cecil.MethodDefinition>()).Any(x => x.Contains("UnityEngine.Vector3")));
                 Check("loadpath: the broken drone effects' build steps (prefab lookup, copy, sparks, asset load) aren't on the load path",
                     !reached.Any(r => r.DeclaringType.Name == "BrokenDroneEffects" && r.Name != "Apply"));
                 var control = UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.TauntStaleTarget"), "ClearIfStale") }, new HashSet<Cecil.MethodDefinition>());
