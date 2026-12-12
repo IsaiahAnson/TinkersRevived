@@ -52,6 +52,28 @@ namespace RoR2
         public readonly List<BuffDef> Buffs = new List<BuffDef>();
         public bool HasBuff(BuffDef buffDef) => Buffs.Contains(buffDef);
         public void AddBuff(BuffDef buffDef) => Buffs.Add(buffDef);
+        public void RemoveBuff(BuffDef buffDef) => Buffs.Remove(buffDef);
+
+        // The game's temporary effects, as on 1.5.1 (VisualTests.cs): UpdateAllTemporaryVisualEffects runs each body's
+        // UpdateSingleTemporaryVisualEffect calls; the single one makes the effect when it turns on and drops it when it turns off.
+        public float radius { get; set; } = 1.5f;
+        public int UpdateAlls;
+        public static readonly List<string> Singles = new List<string>();
+        public static bool ThrowSingle;
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public void UpdateAllTemporaryVisualEffects() { UpdateAlls++; }
+        void UpdateSingleTemporaryVisualEffect(ref TemporaryVisualEffect tempEffect, UnityEngine.GameObject tempEffectPrefab, float effectRadius, bool active, string childLocatorOverride = "")
+        {
+            if (ThrowSingle) throw new InvalidOperationException("stand-in failure");
+            Singles.Add($"{(tempEffect != null ? "had" : "none")} r={effectRadius} active={active} loc='{childLocatorOverride}'");
+            if ((tempEffect != null) != active) tempEffect = active ? new TemporaryVisualEffect() : null;
+        }
+    }
+
+    public class TemporaryVisualEffect
+    {
+        public static int Made;
+        public TemporaryVisualEffect() { Made++; }
     }
 
     public class CharacterMaster

@@ -24,7 +24,7 @@ namespace PatchTest
     public static partial class Program
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster" };
+        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit", "gaps", "gofaster", "visuals" };
 
         static int failures, skips;
         static readonly List<string> logs = new List<string>();
@@ -74,6 +74,7 @@ namespace PatchTest
                     case "meleefit": MeleeFit(); break;
                     case "gaps": Gaps(); break;
                     case "gofaster": GoFasterMode(); break;
+                    case "visuals": Visuals(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -628,13 +629,19 @@ namespace PatchTest
             Check("stepaside: each step-aside is one plain line", p.StepAside.Contains("CompatShield makes the same change with TinkersSatchelFixes on, so ItemSetupIsolation is left to it"));
             Check("stepaside: CompatShield has no handler lookup, so this patch keeps it", p.HandlerLookup);
             Check("stepaside: the removed-hook replacements turn off, with one line, when isolation is left to CompatShield",
-                !p.RemovedHookReplacements && p.StepAside.Count == 8 && p.StepAside.Any(l => l.StartsWith("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup")));
+                !p.RemovedHookReplacements && p.StepAside.Count == 9 && p.StepAside.Any(l => l.StartsWith("RemovedHookReplacements needs this patch's ItemSetupIsolation and HandlerLookup")));
+            Check("stepaside: the Cardboard Box drawing turns off with them, with one line",
+                !p.PackBoxClosedIcon && p.StepAside.Contains("PackBoxClosedIcon is shown through this patch's Cardboard Box replacement, which is off this launch, so it is off too")
+                && none.PackBoxClosedIcon);
+            var noReplace = Plan.For(new Settings { RemovedHookReplacements = false }, CompatShieldState.From(null, false));
+            Check("stepaside: with the replacements turned off by hand, the drawing is off too and the other visuals stay on",
+                !noReplace.PackBoxClosedIcon && noReplace.TauntVisuals && noReplace.ChestplateMaterial && noReplace.StepAside.Count == 1);
             var noGuard = Plan.For(new Settings { SkipOutdatedHooks = false }, CompatShieldState.From(null, false));
             Check("stepaside: without this patch's SkipOutdatedHooks the replacements still run, with one line saying Unstable Bomb's can't",
                 noGuard.RemovedHookReplacements && noGuard.StepAside.Count == 1
                 && noGuard.StepAside[0].StartsWith("Unstable Bomb's replacement needs this patch's SkipOutdatedHooks"));
             var noLookup = Plan.For(new Settings { HandlerLookup = false }, CompatShieldState.From(null, false));
-            Check("stepaside: the removed-hook replacements also turn off without the handler lookup", !noLookup.RemovedHookReplacements && noLookup.ItemSetupIsolation && noLookup.StepAside.Count == 1);
+            Check("stepaside: the removed-hook replacements also turn off without the handler lookup", !noLookup.RemovedHookReplacements && noLookup.ItemSetupIsolation && noLookup.StepAside.Count == 2);
             var ownWrangler = Plan.For(new Settings { WranglerRechargeBoost = false }, csOn);
             Check("stepaside: WranglerRechargeBoost is on by default and carried to the plan as set, with or without CompatShield",
                 none.WranglerRechargeBoost && !ownWrangler.WranglerRechargeBoost && p.WranglerRechargeBoost);
@@ -704,8 +711,10 @@ namespace PatchTest
                 var s = Settings.Load(path);
                 Check("settings: a new file gets the defaults", s.Values().SequenceEqual(Settings.Defaults().Values()));
                 var text = File.ReadAllText(path);
-                Check("settings: the file has the six numbered sections", text.Contains("[1. Loading]") && text.Contains("[2. Item text and config]") && text.Contains("[3. Missing targets]")
-                    && text.Contains("[4. Removed hooks]") && text.Contains("[5. Unfinished item parts]") && text.Contains("[6. Go Faster]"));
+                Check("settings: the file has the seven numbered sections", text.Contains("[1. Loading]") && text.Contains("[2. Item text and config]") && text.Contains("[3. Missing targets]")
+                    && text.Contains("[4. Removed hooks]") && text.Contains("[5. Unfinished item parts]") && text.Contains("[6. Go Faster]") && text.Contains("[7. Missing visuals]"));
+                Check("settings: the three visuals are in their own section, on by default",
+                    Settings.All.Where(e => e.section == Settings.Visuals).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "TauntVisuals=True", "ChestplateMaterial=True", "PackBoxClosedIcon=True" }));
                 Check("settings: every setting is written with its default", Settings.All.All(e => text.Contains(e.key + " = " + (e.value ? "true" : "false"))));
                 Check("settings: the summary lists the same settings as the file", Settings.All.Select(e => e.key).SequenceEqual(s.Values().Select(v => v.key)));
                 Check("settings: each description says who needs it", Settings.All.All(e => e.description.Contains("Every PC") || e.description.IndexOf("host", StringComparison.OrdinalIgnoreCase) >= 0));
@@ -720,7 +729,7 @@ namespace PatchTest
                 Check("settings: each number says where it matters", Settings.Numbers.All(n => n.description.Contains("Every PC") || n.description.Contains("Host")));
                 Check("settings: there's a number for each survivor boost and the launch pad",
                     SurvivorBoosts.Table.Select(b => b.Frac).Concat(new[] { "IceWallLaunchFrac" }).OrderBy(x => x).SequenceEqual(Settings.Numbers.Select(n => n.key).OrderBy(x => x)));
-                File.WriteAllText(path, text.Replace("SkipOutdatedHooks = true", "SkipOutdatedHooks = false").Replace("HeadsetNoInventory = false", "HeadsetNoInventory = true")
+                File.WriteAllText(path, text.Replace("SkipOutdatedHooks = true", "SkipOutdatedHooks = false").Replace("HeadsetNoInventory = false", "HeadsetNoInventory = true").Replace("ChestplateMaterial = true", "ChestplateMaterial = false")
                     .Replace("SeekerSojournFrac = 0.35", "SeekerSojournFrac = 0.2").Replace("IceWallLaunchFrac = 0.5", "IceWallLaunchFrac = -1"));
                 var edited = Settings.Load(path);
                 Check("settings: edited values are read back", !edited.SkipOutdatedHooks && edited.HeadsetNoInventory && edited.ItemSetupIsolation && edited.Fracs["SeekerSojournFrac"] == 0.2f);
@@ -729,7 +738,8 @@ namespace PatchTest
                     && edited.Summary().Contains("; Go Faster numbers: RailgunnerConcussionFrac=0.5,") && edited.Summary().Contains("SeekerSojournFrac=0.2,"));
                 var plan = Plan.For(edited, CompatShieldState.From(null, false));
                 Check("settings: the plan carries the switches and numbers as set",
-                    plan.GoFasterHuntressBlink && plan.GoFasterSurvivorBoosts && !plan.GoFasterIceWallLaunchPad && plan.GoFasterFracs["SeekerSojournFrac"] == 0.2f);
+                    plan.GoFasterHuntressBlink && plan.GoFasterSurvivorBoosts && !plan.GoFasterIceWallLaunchPad && plan.GoFasterFracs["SeekerSojournFrac"] == 0.2f
+                    && plan.TauntVisuals && !plan.ChestplateMaterial && plan.PackBoxClosedIcon);
             }
             finally
             {
@@ -794,8 +804,8 @@ namespace PatchTest
                 var deferred = new HashSet<Cecil.MethodDefinition>();
                 var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached, deferred);
                 string Owner(Cecil.MethodDefinition d) { var t = d.DeclaringType; while (t.DeclaringType != null) t = t.DeclaringType; return t.Name; }
-                Check("loadpath: the six run-start changes each hand one step to FirstRunStart.Then, and nothing else does",
-                    deferred.Select(Owner).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "BrokenDroneEffects", "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad" }));
+                Check("loadpath: the nine run-start changes each hand one step to FirstRunStart.Then, and nothing else does",
+                    deferred.Select(Owner).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "BrokenDroneEffects", "ChestplateMaterial", "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad", "PackBoxClosedIcon", "TauntVisuals" }));
                 var later = UnityReach(m, deferred, new HashSet<Cecil.MethodDefinition>());
                 Check("loadpath: the broken drone effects' Unity work is in that run-start step (so the deferral is what keeps it off the load path)",
                     later.Any(x => x.StartsWith("BrokenDroneEffects.Build:") && x.Contains("AddComponent")));
@@ -811,7 +821,7 @@ namespace PatchTest
                     adder?.BaseType?.FullName == "UnityEngine.MonoBehaviour"
                     && Calls(awake).Any(c => c.Name == "Instantiate") && Calls(awake).Any(c => c.Name == "get_scene") && Calls(awake).Any(c => c.Name == "IsValid"));
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
-                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "GoFasterBoosts", "IceWallLaunchPad" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
+                    "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply"))));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
                 Check("loadpath: nothing reachable from loading touches a Unity member", hits.Count == 0);
                 Check("loadpath: the deferred taunt and config code isn't on the load path",
@@ -824,6 +834,12 @@ namespace PatchTest
                         || (r.DeclaringType.Name == "GoFasterBoosts" || r.DeclaringType.Name == "IceWallLaunchPad") && r.Name != "Apply" && r.Name != ".cctor"));
                 Check("loadpath: the launch pad's Unity work (the pillar, the pad) is in its run-start step",
                     later.Any(x => x.StartsWith("IceWallLaunchPad.Patch:") && x.Contains("AddComponent")));
+                Check("loadpath: the visuals' Unity work (the recolour, the material copy, the icon drawing) is in their run-start steps",
+                    later.Any(x => x.StartsWith("TauntVisuals.Recolour:") && x.Contains("SetColor")) && later.Any(x => x.StartsWith("ChestplateMaterial.Matte:") && x.Contains("DisableKeyword"))
+                    && later.Any(x => x.StartsWith("PackBoxClosedIcon.Copy:") && x.Contains("Blit")));
+                Check("loadpath: the visuals' steps, the marker hook and the asset loader aren't on the load path",
+                    !reached.Any(r => r.DeclaringType.Name == "AddressableAsset" || (r.DeclaringType.Name == "TauntVisuals" || r.DeclaringType.Name == "ChestplateMaterial"
+                        || r.DeclaringType.Name == "PackBoxClosedIcon") && r.Name != "Apply" && r.Name != ".cctor"));
                 Check("loadpath: the broken drone effects' build steps (prefab lookup, copy, sparks, asset load) aren't on the load path",
                     !reached.Any(r => r.DeclaringType.Name == "BrokenDroneEffects" && r.Name != "Apply"));
                 var control = UnityReach(m, new[] { Method(m.GetType("TinkersSatchelUnofficialPatch.TauntStaleTarget"), "ClearIfStale") }, new HashSet<Cecil.MethodDefinition>());

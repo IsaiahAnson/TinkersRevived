@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.5 (not published)
+
+Three small visuals in the new section `7. Missing visuals`, each on by default, set up at the first run start, and made only from the game's own assets. Visuals only, every PC. Offline checks only; not tested in game yet.
+
+- Taunt: TinkersSatchel shows its Taunt debuff (from Macho Moustache, Engineer's Chaff and the Bulwark Drone) with the game's plain white crossed-swords icon and no marker on the taunted enemy. The debuff now uses the game's War Cry face, tinted orange-red, and each taunted body gets a copy of Merc's Expose ring in the same colour while the debuff lasts, through the game's own temporary-effect update (`TauntVisuals`, #33). Each PC shows it from the debuff the host syncs.
+- Chestplate: its plate uses the game's small-chest material, which forces shiny spots onto it. It now gets a copy of that material with the forced shine off (`ChestplateMaterial`, #34).
+- Cardboard Box: while it holds something, the equipment slot shows a closed-box picture with no background. That picture is now drawn over the game's equipment background, like the open-box icon (`PackBoxClosedIcon`, #34). The boxed ally's card keeps TinkersSatchel's own picture. It is shown through the Cardboard Box replacement, so it is off when `RemovedHookReplacements` is.
+- Spare Drone Parts on the Bulwark Drone (#32): nothing changed; TinkersSatchel 6.0.1 already has display rules for it. Added to the round 3 checks.
+
 ## 0.2.4 (not published)
 
 Go-Faster Stripes on the survivors that came after TinkersSatchel 6.0.1, in the new section `6. Go Faster`. Each boost is 1 + BuffFrac x its own number x stacks, moves only its user (no extra damage or push on enemies) and has its own number in that section. Offline checks only; not tested in game yet.

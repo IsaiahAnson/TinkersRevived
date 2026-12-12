@@ -15,12 +15,13 @@ namespace TinkersSatchelUnofficialPatch
     {
         public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
         public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks",
-            Gaps = "5. Unfinished item parts", GoFaster = "6. Go Faster";
+            Gaps = "5. Unfinished item parts", GoFaster = "6. Go Faster", Visuals = "7. Missing visuals";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
-            BrokenDroneEffects = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false;
+            BrokenDroneEffects = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
+            TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true;
 
         /// <summary>The Go Faster numbers, by key (see Numbers).</summary>
         public readonly Dictionary<string, float> Fracs = Numbers.ToDictionary(n => n.key, n => n.value);
@@ -89,6 +90,17 @@ namespace TinkersSatchelUnofficialPatch
                 "Any player who runs into it is thrown up and forward along their heading (25 m/s up and 15 m/s forward at one stack), with air " +
                 "control and no fall damage, at most once every 0.75 s. Enemies aren't launched. Only walls whose Artificer holds Go-Faster " +
                 "Stripes get pads. Off by default: the teleport stays. Every PC: each PC launches its own player; the host gives the fall-damage protection."),
+            (Visuals, "TauntVisuals", true,
+                "Taunt (from Macho Moustache, Engineer's Chaff and the Bulwark Drone): TinkersSatchel shows it with the game's plain white " +
+                "crossed-swords icon and no marker. On: the debuff shows the game's War Cry face in the taunt colour, and each taunted enemy " +
+                "gets a copy of Merc's Expose ring in that colour while the debuff lasts. Visuals only. Every PC: each PC shows it from the debuff the host syncs."),
+            (Visuals, "ChestplateMaterial", true,
+                "Chestplate: TinkersSatchel gives its plate the game's small-chest material, which forces shiny spots onto it. On: the plate " +
+                "gets a copy of that material with the forced shine off. Visuals only. Every PC."),
+            (Visuals, "PackBoxClosedIcon", true,
+                "Cardboard Box: while it holds something, the equipment slot shows a closed-box picture with no background. On: the picture " +
+                "is drawn over the game's equipment background, like the open-box icon. The boxed ally's card keeps its picture. Needs " +
+                "RemovedHookReplacements, which shows it. Visuals only. Every PC."),
         };
 
         /// <summary>The Go Faster numbers: section, key, default, description. Each is a frac in 1 + BuffFrac x frac x stacks.</summary>
@@ -130,6 +142,9 @@ namespace TinkersSatchelUnofficialPatch
             s.GoFasterHuntressBlink = values["GoFasterHuntressBlink"];
             s.GoFasterSurvivorBoosts = values["GoFasterSurvivorBoosts"];
             s.GoFasterIceWallLaunchPad = values["GoFasterIceWallLaunchPad"];
+            s.TauntVisuals = values["TauntVisuals"];
+            s.ChestplateMaterial = values["ChestplateMaterial"];
+            s.PackBoxClosedIcon = values["PackBoxClosedIcon"];
             foreach (var n in Numbers)
                 s.Fracs[n.key] = Math.Max(0f, file.Bind(n.section, n.key, n.value,
                     new ConfigDescription(n.description, new AcceptableValueRange<float>(0f, 10f))).Value);
@@ -144,6 +159,7 @@ namespace TinkersSatchelUnofficialPatch
             ("WranglerRechargeBoost", WranglerRechargeBoost), ("GoFasterRexLaunch", GoFasterRexLaunch), ("DefibHealSources", DefibHealSources),
             ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
             ("GoFasterSurvivorBoosts", GoFasterSurvivorBoosts), ("GoFasterIceWallLaunchPad", GoFasterIceWallLaunchPad),
+            ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"))
