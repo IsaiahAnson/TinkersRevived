@@ -77,12 +77,20 @@ namespace EntityStates
     {
         protected CharacterBody characterBody { get; set; }
         public void SetBody(CharacterBody b) => characterBody = b;
+        // Go Faster survivor boosts (GoFasterTests.cs): the game's protected motor, direction and authority properties.
+        protected CharacterMotor characterMotor { get; set; }
+        protected CharacterDirection characterDirection { get; set; }
+        protected bool isAuthority { get; set; } = true;
+        public void SetMotor(CharacterMotor m, CharacterDirection d = null) { characterMotor = m; characterDirection = d ?? new CharacterDirection(); }
+        public void SetAuthority(bool a) => isAuthority = a;
     }
 
     public class BaseState : EntityState
     {
         protected float damageStat;
+        protected float moveSpeedStat = 7f;
         public void SetDamage(float d) => damageStat = d;
+        public float MoveSpeed => moveSpeedStat;
     }
 
     public class AimThrowableBase : BaseState

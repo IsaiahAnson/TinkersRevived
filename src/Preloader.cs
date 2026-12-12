@@ -84,6 +84,11 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.DefibHealSources) Guarded("Defib heal sources", () => DefibHealSources.Apply(h, mod, GameAssembly()));
             if (plan.ClawPurchaseEvent) Guarded("Claw purchase event", () => ClawPurchaseEvent.Apply(h, mod, GameAssembly()));
             if (plan.BrokenDroneEffects) Guarded("Broken drone effects", () => BrokenDroneEffects.Apply(h, mod, GameAssembly()));
+            GoFasterBoosts.Fracs = plan.GoFasterFracs;
+            IceWallLaunchPad.Frac = plan.GoFasterFracs.TryGetValue("IceWallLaunchFrac", out var padFrac) ? padFrac : IceWallLaunchPad.Frac;
+            if (plan.GoFasterHuntressBlink || plan.GoFasterSurvivorBoosts)
+                Guarded("Go Faster", () => GoFasterBoosts.Apply(h, mod, GameAssembly(), plan.GoFasterHuntressBlink, plan.GoFasterSurvivorBoosts));
+            if (plan.GoFasterIceWallLaunchPad) Guarded("Ice Wall launch pad", () => IceWallLaunchPad.Apply(h, mod, GameAssembly()));
         }
 
         // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
@@ -130,7 +135,9 @@ namespace TinkersSatchelUnofficialPatch
     public sealed class Plan
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
-            HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects;
+            HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects,
+            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad;
+        public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
 
         // The hook guard also spots the language hook, so it is needed for either change.
@@ -157,6 +164,10 @@ namespace TinkersSatchelUnofficialPatch
             p.DefibHealSources = s.DefibHealSources;
             p.ClawPurchaseEvent = s.ClawPurchaseEvent;
             p.BrokenDroneEffects = s.BrokenDroneEffects;
+            p.GoFasterHuntressBlink = s.GoFasterHuntressBlink;
+            p.GoFasterSurvivorBoosts = s.GoFasterSurvivorBoosts;
+            p.GoFasterIceWallLaunchPad = s.GoFasterIceWallLaunchPad;
+            p.GoFasterFracs = new Dictionary<string, float>(s.Fracs);
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;

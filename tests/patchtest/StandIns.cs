@@ -30,6 +30,9 @@ namespace RoR2
     public class HealthComponent
     {
         public bool alive { get; set; } = true;
+        // Railgunner's push (GoFasterTests.cs): the hit body and the object it's on, compared with the blast's attacker.
+        public CharacterBody body;
+        public object gameObject { get; set; }
         /// <summary>Each DamageInfo TakeDamage got, in order (the Timelost Rum melee checks).</summary>
         public readonly List<DamageInfo> Taken = new List<DamageInfo>();
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -45,6 +48,10 @@ namespace RoR2
         public void RecalculateStats() { Recalcs++; }
         /// <summary>Components on this body's GameObject, for RemovedHooks' ComponentOf and AddComponentTo seams.</summary>
         public readonly Dictionary<Type, object> Components = new Dictionary<Type, object>();
+        /// <summary>Buffs added with AddBuff (Railgunner's fall protection, GoFasterTests.cs).</summary>
+        public readonly List<BuffDef> Buffs = new List<BuffDef>();
+        public bool HasBuff(BuffDef buffDef) => Buffs.Contains(buffDef);
+        public void AddBuff(BuffDef buffDef) => Buffs.Add(buffDef);
     }
 
     public class CharacterMaster

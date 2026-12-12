@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.3). Not published anywhere.
+**Status:** private test build (0.2.4). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -92,6 +92,29 @@ Looked at and left as they are: Nautilus Protocol's self-hit is doubled on purpo
 
 Tested: offline checks only; not tested in game yet.
 
+**Go-Faster Stripes on the newer survivors** (since 0.2.4)
+Go-Faster Stripes boosts a list of utility skills it knows by name, and gives every other utility skill a generic speed buff instead. That list was written before the survivors that came later, and two of Huntress's entries use names game 1.5.x no longer has. Found by reading TinkersSatchel 6.0.1 and the game's code; not seen in game. Each part has its own setting in section `6. Go Faster`, with one number per skill, and is set up at the first run start. Each boost is 1 + BuffFrac x the skill's number x stacks and only moves the skill's user: no extra damage and no extra push on enemies.
+- **Huntress.** Blink and Phase Blink got their own boost and the generic speed buff on top. What this changes: both count as handled, so they get only their own boost. Who needs it: the host, where the generic buff is given. Turn it off: `GoFasterHuntressBlink = false`.
+- **Railgunner, Void Fiend, Seeker, CHEF, False Son, Drifter and Operator.** Eleven of their utility skills got only the generic speed buff. What this changes: each gets its own boost instead, and no longer the generic buff:
+
+  | Survivor | Skill | What grows | Number | Runs on |
+  |---|---|---|---|---|
+  | Railgunner | Concussion Device | her own push from the mine, plus the game's fall-damage protection until she lands | 0.5 | host |
+  | Void Fiend | Trespass (both forms) | blink speed, same duration, so it goes further (the upward arc too) | 0.5 | each player's PC |
+  | Seeker | Sojourn, Reprieve | the vehicle's speed | 0.35 | each player's PC |
+  | CHEF | Roll (all three states) | roll speed | 0.5 | each player's PC |
+  | CHEF | Oil Spill | bounce distance, same height | 0.5 | each player's PC |
+  | False Son | Step of the Brothers | dash distance | 0.5 | each player's PC |
+  | False Son | Meridian's Will | teleport range | 0.25 | each player's PC |
+  | Drifter | Repossess | leap distance | 0.5 | each player's PC |
+  | Drifter | Tornado Slam | spin travel | 0.5 | each player's PC |
+  | Operator | Ascent Protocol (and its repeat) | leap and sideways glide | 0.5 | each player's PC |
+
+  Left with the generic buff, because they don't move the player: Polar Field Device, FIREWALL, Discard and Bludgeon. A skill whose game code isn't the expected shape keeps the generic buff too, with one log line. Turn it off: `GoFasterSurvivorBoosts = false`; a number of 0 turns off that one skill's boost and leaves it with no Go-Faster bonus at all.
+- **Artificer's Ice Wall launch pad** (off by default). TinkersSatchel teleports Artificer onto her Ice Wall. What this changes, when on: the teleport stays off, and each pillar of a wall whose Artificer holds Go-Faster Stripes becomes a launch pad while it lasts. Any player who runs into it is thrown up and forward along their heading: 25 m/s up and 15 m/s forward at one stack, growing by 1 + BuffFrac x `IceWallLaunchFrac` x (stacks - 1) and capped at double. They keep air control and take no fall damage, and each body is launched at most once every 0.75 s. Enemies aren't launched. Who needs it: every PC, because each PC adds pads to its own pillars and launches its own player; the host gives the fall-damage protection. Turn it on: `GoFasterIceWallLaunchPad = true`.
+
+Tested: offline checks only; not tested in game yet.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -110,12 +133,17 @@ Tested: offline checks only; not tested in game yet.
 | `DefibHealSources` | true | Four heal sources roll Defibrillator's crit for the body that caused the heal. Host only. |
 | `ClawPurchaseEvent` | true | A chest bought with Lemurian's Claw runs the game's global purchase event, like a normal purchase. Host only. |
 | `BrokenDroneEffects` | true | The broken Bulwark Drone gets the game's own broken-drone smoke and sparks. Visuals only. Every PC. |
+| `GoFasterHuntressBlink` | true | Huntress's Blink and Phase Blink get only their own Go-Faster boost, not the generic speed buff on top. Host. |
+| `GoFasterSurvivorBoosts` | true | Eleven utility skills of the newer survivors get their own Go-Faster boost (table above) instead of the generic speed buff. Railgunner's part on the host; the rest on each player's PC. |
+| `GoFasterIceWallLaunchPad` | false | Artificer's Ice Wall pillars launch players instead of teleporting her, while she holds Go-Faster Stripes. Every PC. |
+| `RailgunnerConcussionFrac` and ten more numbers | 0.5, 0.35 for `SeekerSojournFrac` and `SeekerReprieveFrac`, 0.25 for `FalseSonMeridiansWillFrac` | One number per boosted skill in section `6. Go Faster`, in 1 + BuffFrac x number x stacks. 0 turns that skill's boost off. |
+| `IceWallLaunchFrac` | 0.5 | How much the launch pad grows per stack after the first (capped at double). Only with `GoFasterIceWallLaunchPad`. |
 
 ## What it doesn't do
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
-- It doesn't change TinkersSatchel's items or settings, and only two numbers: Wrangler's recharge (`WranglerRechargeBoost`) and Go-Faster Stripes' REX launch (`GoFasterRexLaunch`), both below. It doesn't turn items on; that stays in TinkersSatchel's config.
+- It doesn't change TinkersSatchel's settings or turn items on; that stays in TinkersSatchel's config. The numbers it changes are Wrangler's recharge (`WranglerRechargeBoost`), Go-Faster Stripes' REX launch (`GoFasterRexLaunch`) and Go-Faster Stripes on the newer survivors and Artificer (section `6. Go Faster`), each with its own setting.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
 
@@ -123,6 +151,7 @@ Tested: offline checks only; not tested in game yet.
 
 - **Wrangler's recharge.** TinkersSatchel 6.0.1 multiplies a wrangled body's skill recharge by 0.4 at one stack (+0.4 per extra stack), the same numbers it adds to attack speed, so at one stack the recharge gets slower while the item says it helps. Since 0.2.1 the replacement adds the bonus instead (x1.4 at one stack, x1.8 at two), which is Mentalize's balance call for our pack. Set `WranglerRechargeBoost = false` to keep TinkersSatchel's own numbers.
 - **Go-Faster Stripes on REX.** Since 0.2.3 the launch speed grows by the item's whole boost, so the height grows with its square: 4 times as high at one stack, 16 times at three. That is the item's own formula and Mentalize's call for our pack. Set `GoFasterRexLaunch = false` to keep 6.0.1's numbers.
+- **Go-Faster Stripes on the newer survivors.** The eleven boosts and their numbers are Mentalize's call for our pack, not TinkersSatchel's; set `GoFasterSurvivorBoosts = false` for TinkersSatchel's generic buff. Operator's drone-grab speed isn't boosted, only the leap and glide. The Ice Wall launch pad sizes itself to the pillar's colliders.
 - **Defibrillator and Corpsebloom.** Corpsebloom holds heals back and pays them out over time. Defibrillator's crit is rolled before that, so a crit's extra healing is paid out too, but the paid-out heal shows in the normal heal color.
 - **The HUD replacements (Pack Box, Go Faster)** run on the game's HUD every frame while the item is installed. They do nothing when no one holds the item.
 
@@ -152,6 +181,8 @@ In the log, look for `[TinkersSatchel Unofficial Patch]`. When it works, you'll 
 - `Removed hooks: <item> ...`, once for each replacement of an item that is turned on, when it first installs (Timelost Rum has two: its flower and its melee copies)
 - `Item text: ...`
 - `Taunt stale target: ...`, at the first run start
+- `Go Faster: Huntress's Blink and Phase Blink count as handled ...` and `Go Faster survivor boosts: ... now get their own boost; 16 skill defs count as handled`, at the first run start
+- `Ice Wall launch pad: ...`, at the first run start, only with `GoFasterIceWallLaunchPad = true`
 
 A line with "not applied" means your TinkersSatchel or game isn't the version this patch expects, and it left that part alone.
 
