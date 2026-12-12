@@ -15,13 +15,14 @@ namespace TinkersSatchelUnofficialPatch
     {
         public const string FileName = "Mentalize.TinkersSatchelUnofficialPatch.cfg";
         public const string Loading = "1. Loading", Text = "2. Item text and config", Stale = "3. Missing targets", Removed = "4. Removed hooks",
-            Gaps = "5. Unfinished item parts", GoFaster = "6. Go Faster", Visuals = "7. Missing visuals";
+            Gaps = "5. Unfinished item parts", GoFaster = "6. Go Faster", Visuals = "7. Missing visuals", Ideas = "8. Optional ideas";
 
         public bool SkipOutdatedHooks = true, ItemSetupIsolation = true, ItemTextRefresh = true, AutoConfigUpdate = true,
             TauntStaleTarget = true, IcarusMissingMaster = true, HeadsetNoInventory = false, HandlerLookup = true, RemovedHookReplacements = true,
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
             BrokenDroneEffects = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
-            TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true;
+            TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true,
+            RecombobulatorStagePrice = false, SpeedispenserTopUp = false, AntiAirDeathQuotes = false, PackBoxGhost = false;
 
         /// <summary>The Go Faster numbers, by key (see Numbers).</summary>
         public readonly Dictionary<string, float> Fracs = Numbers.ToDictionary(n => n.key, n => n.value);
@@ -101,6 +102,22 @@ namespace TinkersSatchelUnofficialPatch
                 "Cardboard Box: while it holds something, the equipment slot shows a closed-box picture with no background. On: the picture " +
                 "is drawn over the game's equipment background, like the open-box icon. The boxed ally's card keeps its picture. Needs " +
                 "RemovedHookReplacements, which shows it. Visuals only. Every PC."),
+            (Ideas, "RecombobulatorStagePrice", false,
+                "Quantum Recombobulator: a rerolled interactable is priced with the run's difficulty at the moment of the reroll, so late in a " +
+                "stage it costs more than the stage's own chests. On: it gets the price the rest of the stage has (the difficulty when the " +
+                "stage began), and so do a rerolled multishop's terminals. Off by default: it changes prices. Host only: prices are set there."),
+            (Ideas, "SpeedispenserTopUp", false,
+                "Engineer's Speedispenser: while you have its speed boost, the dispenser won't give another. On: it tops the boost back up to " +
+                "15 s for the part of a charge you used, at least 0.1 of a charge. Off by default: it changes balance. The host works out the " +
+                "price and gives the boost; each PC's own setting decides whether its player sees the top-up prompt."),
+            (Ideas, "AntiAirDeathQuotes", false,
+                "Artifact of Suppression: a player who dies in the air gets one of the game's ordinary death quotes. On: with the artifact on, " +
+                "such a death gets one of three quotes of its own, in chat and on the game-over screen. The game's special quotes stay. " +
+                "Off by default. The host picks the quote; every PC with this patch can show it, whatever its setting."),
+            (Ideas, "PackBoxGhost", false,
+                "Cardboard Box: while placing, only a floating arrow shows where the boxed object will land. On: a see-through copy of it " +
+                "stands at the landing spot in the game's Engineer blueprint look (red when it can't be placed). Off by default. Needs " +
+                "RemovedHookReplacements, which loads the box. Visuals only, for the PC's own player. Every PC."),
         };
 
         /// <summary>The Go Faster numbers: section, key, default, description. Each is a frac in 1 + BuffFrac x frac x stacks.</summary>
@@ -145,6 +162,10 @@ namespace TinkersSatchelUnofficialPatch
             s.TauntVisuals = values["TauntVisuals"];
             s.ChestplateMaterial = values["ChestplateMaterial"];
             s.PackBoxClosedIcon = values["PackBoxClosedIcon"];
+            s.RecombobulatorStagePrice = values["RecombobulatorStagePrice"];
+            s.SpeedispenserTopUp = values["SpeedispenserTopUp"];
+            s.AntiAirDeathQuotes = values["AntiAirDeathQuotes"];
+            s.PackBoxGhost = values["PackBoxGhost"];
             foreach (var n in Numbers)
                 s.Fracs[n.key] = Math.Max(0f, file.Bind(n.section, n.key, n.value,
                     new ConfigDescription(n.description, new AcceptableValueRange<float>(0f, 10f))).Value);
@@ -160,6 +181,8 @@ namespace TinkersSatchelUnofficialPatch
             ("ClawPurchaseEvent", ClawPurchaseEvent), ("BrokenDroneEffects", BrokenDroneEffects), ("GoFasterHuntressBlink", GoFasterHuntressBlink),
             ("GoFasterSurvivorBoosts", GoFasterSurvivorBoosts), ("GoFasterIceWallLaunchPad", GoFasterIceWallLaunchPad),
             ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon),
+            ("RecombobulatorStagePrice", RecombobulatorStagePrice), ("SpeedispenserTopUp", SpeedispenserTopUp),
+            ("AntiAirDeathQuotes", AntiAirDeathQuotes), ("PackBoxGhost", PackBoxGhost),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"))

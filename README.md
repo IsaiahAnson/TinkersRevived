@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.5). Not published anywhere.
+**Status:** private test build (0.2.6). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -125,6 +125,15 @@ Looked at, nothing changed: Spare Drone Parts on the Bulwark Drone. TinkersSatch
 
 Tested: offline checks only; not tested in game yet.
 
+**Optional ideas** (since 0.2.6, all off by default)
+Four ideas TinkersSatchel's author noted in its code but didn't build. Found by reading TinkersSatchel 6.0.1; not seen in game. Each changes how something plays or looks, so each is off until you turn it on in section `8. Optional ideas` (with the game closed). Each is set up at the first run start.
+- **Quantum Recombobulator's price.** A reroll prices the new interactable at the run's difficulty at that moment, so late in a stage it costs more than the stage's own chests. What this changes, when on: a rerolled interactable gets the price the rest of the stage has (the difficulty when the stage began), and a rerolled multishop's terminals do too. Only what the Recombobulator rerolled is repriced. Who needs it: the host, where prices are set and synced. Turn it on: `RecombobulatorStagePrice = true`.
+- **Engineer's Speedispenser top-up.** While you have its 15 s speed boost, the dispenser won't give another. What this changes, when on: using it while the boost is on starts the boost over at 15 s and costs only the part of a charge you used up, (15 - seconds left) / 15 of a charge, at least 0.1. The prompt says "Top up speed boost". Without the boost it works as before: a whole charge for a new boost. Who needs it: the host works out the cost and gives the boost; each PC's own setting decides whether its player sees the prompt. Turn it on: `SpeedispenserTopUp = true`.
+- **Artifact of Suppression death quotes.** With this artifact on, players in the air take more damage, but a death in the air gets one of the game's ordinary quotes. What this changes, when on: with the artifact on, a player who dies in the air gets one of three quotes of its own, in chat and on the game-over screen. The game's special quotes (a fall, the void, Shaped Glass, a missed parry, an attacker with its own quote) stay. Who needs it: the host picks the quote; the three lines are added to the game's text on every PC with this patch, whatever its setting, so each PC can show the host's pick. Turn it on: `AntiAirDeathQuotes = true`.
+- **Cardboard Box preview.** While placing what the box holds, only a floating arrow shows where it will land. What this changes, when on: a see-through copy of it (and of anything packed with it, like a multishop's terminals) stands at the landing spot in the game's Engineer blueprint look, red when it can't be placed. The arrow stays, and nothing about the placing changes. Who needs it: every PC, each for its own player; nothing is sent. It is shown through the Cardboard Box replacement above, so it needs `RemovedHookReplacements` and turns itself off (with a log line) without it. Turn it on: `PackBoxGhost = true`.
+
+Tested: offline checks only; not tested in game yet.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -151,13 +160,17 @@ Tested: offline checks only; not tested in game yet.
 | `TauntVisuals` | true | The Taunt debuff shows the game's War Cry face in orange-red, and each taunted body gets an orange-red copy of Merc's Expose ring while it lasts. Every PC. |
 | `ChestplateMaterial` | true | Chestplate's plate gets a copy of the game's small-chest material with the forced shine off. Every PC. |
 | `PackBoxClosedIcon` | true | Cardboard Box's closed-box picture in the equipment slot is drawn over the game's equipment background. Needs `RemovedHookReplacements`. Every PC. |
+| `RecombobulatorStagePrice` | false | A rerolled interactable, and a rerolled multishop's terminals, cost what the rest of the stage costs (the difficulty when the stage began). Host only. |
+| `SpeedispenserTopUp` | false | Engineer's Speedispenser tops its speed boost back up to 15 s for the used part of a charge (at least 0.1). The host's setting for the cost; each PC's for its own prompt. |
+| `AntiAirDeathQuotes` | false | With Artifact of Suppression on, a player who dies in the air gets one of three quotes of its own. The host picks; every PC with this patch can show it. |
+| `PackBoxGhost` | false | While placing with Cardboard Box, a blueprint copy of what it holds stands at the landing spot. Needs `RemovedHookReplacements`. Every PC. |
 
 ## What it doesn't do
 
 - It doesn't include, copy or redistribute any of TinkersSatchel's code, art or files.
 - It doesn't change any file on disk, apart from its own settings file.
-- It adds no art of its own. The visuals in section `7. Missing visuals` reuse the game's own icons, effects and materials.
-- It doesn't change TinkersSatchel's settings or turn items on; that stays in TinkersSatchel's config. The numbers it changes are Wrangler's recharge (`WranglerRechargeBoost`), Go-Faster Stripes' REX launch (`GoFasterRexLaunch`) and Go-Faster Stripes on the newer survivors and Artificer (section `6. Go Faster`), each with its own setting.
+- It adds no art of its own. The visuals in section `7. Missing visuals` and the Cardboard Box preview reuse the game's own icons, effects and materials.
+- It doesn't change TinkersSatchel's settings or turn items on; that stays in TinkersSatchel's config. The numbers it changes are Wrangler's recharge (`WranglerRechargeBoost`), Go-Faster Stripes' REX launch (`GoFasterRexLaunch`) and Go-Faster Stripes on the newer survivors and Artificer (section `6. Go Faster`), and, only when turned on, the Recombobulator's reroll price and the Speedispenser's top-up (section `8. Optional ideas`), each with its own setting.
 - It doesn't touch other mods' hooks or code.
 - It makes no network requests and collects no data.
 
@@ -170,6 +183,9 @@ Tested: offline checks only; not tested in game yet.
 - **The HUD replacements (Pack Box, Go Faster)** run on the game's HUD every frame while the item is installed. They do nothing when no one holds the item.
 - **The taunt colour** (orange-red) was picked so the ring doesn't read as Expose's blue "takes more damage" ring. The ring is Merc's Expose shape, so a taunted enemy that is also Exposed shows both rings.
 - **The Cardboard Box picture** is the 128 px closed-box sprite scaled up onto the 256 px background, so it looks a little softer than the open-box icon. A sharp one would need new art.
+- **The Speedispenser top-up for other players.** The boost's seconds left are only known on the host, so another player's PC offers the top-up whenever the dispenser holds 0.1 of a charge. The host charges the real cost and does nothing if the dispenser holds less. The "Top up speed boost" prompt is English in every language.
+- **The Suppression quotes** are English in every language. A PC without this patch would show the quote's token name instead of the line, which is one more reason every player needs it.
+- **The Cardboard Box preview** keeps the object's rotation, as TinkersSatchel places it. A drone or turret is put on the nearest safe ground when it's placed, so it can land a little off its preview; anything packed with it is placed at its own offset from the landing spot.
 
 ## Install
 
@@ -200,6 +216,7 @@ In the log, look for `[TinkersSatchel Unofficial Patch]`. When it works, you'll 
 - `Go Faster: Huntress's Blink and Phase Blink count as handled ...` and `Go Faster survivor boosts: ... now get their own boost; 16 skill defs count as handled`, at the first run start
 - `Ice Wall launch pad: ...`, at the first run start, only with `GoFasterIceWallLaunchPad = true`
 - `Taunt visuals: the Taunt debuff shows the War Cry face in the taunt colour, and each taunted enemy gets a ring in that colour`, `Chestplate material: ...` and `Cardboard Box icon: the closed-box icon in the equipment slot is drawn over the game's equipment background`, at the first run start
+- `Recombobulator stage price: ...`, `Speedispenser top-up: ...`, `Anti-Air death quotes: ...` and `Cardboard Box preview: ...`, at the first run start, each only with its setting on
 
 A line with "not applied" means your TinkersSatchel or game isn't the version this patch expects, and it left that part alone.
 

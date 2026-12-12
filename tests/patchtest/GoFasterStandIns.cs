@@ -45,7 +45,7 @@ namespace RoR2
     using System;
     using UnityEngine;
 
-    public class BuffDef
+    public partial class BuffDef
     {
         public Sprite iconSprite;
         public Color buffColor = new Color(1f, 1f, 1f, 1f);
@@ -59,7 +59,7 @@ namespace RoR2
         }
     }
 
-    public class CharacterMotor
+    public partial class CharacterMotor
     {
         public Vector3 velocity, rootMotion;
         public bool disableAirControlUntilCollision;

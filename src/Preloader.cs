@@ -92,6 +92,12 @@ namespace TinkersSatchelUnofficialPatch
             if (plan.TauntVisuals) Guarded("Taunt visuals", () => TauntVisuals.Apply(h, mod, GameAssembly()));
             if (plan.ChestplateMaterial) Guarded("Chestplate material", () => ChestplateMaterial.Apply(h, mod, GameAssembly()));
             if (plan.PackBoxClosedIcon) Guarded("Cardboard Box icon", () => PackBoxClosedIcon.Apply(h, mod, GameAssembly()));
+            if (plan.RecombobulatorStagePrice) Guarded("Recombobulator stage price", () => RerollStagePrice.Apply(h, mod, GameAssembly()));
+            if (plan.SpeedispenserTopUp) Guarded("Speedispenser top-up", () => SpeedispenserTopUp.Apply(h, mod, GameAssembly()));
+            // The quotes' text goes in on every PC, so a client can show the quote its host picked.
+            Guarded("Anti-Air death quotes text", () => AntiAirDeathQuotes.Text(GameAssembly()));
+            if (plan.AntiAirDeathQuotes) Guarded("Anti-Air death quotes", () => AntiAirDeathQuotes.Apply(h, mod, GameAssembly()));
+            if (plan.PackBoxGhost) Guarded("Cardboard Box preview", () => PackBoxGhost.Apply(h, mod, GameAssembly()));
         }
 
         // Items whose install uses a removed hook get it rebuilt with a replacement (ItemRebuild + RemovedHooks); Unstable Bomb's
@@ -139,7 +145,8 @@ namespace TinkersSatchelUnofficialPatch
     {
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
             HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects,
-            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon;
+            GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon,
+            RecombobulatorStagePrice, SpeedispenserTopUp, AntiAirDeathQuotes, PackBoxGhost;
         public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
 
@@ -174,6 +181,11 @@ namespace TinkersSatchelUnofficialPatch
             p.TauntVisuals = s.TauntVisuals;
             p.ChestplateMaterial = s.ChestplateMaterial;
             p.PackBoxClosedIcon = s.PackBoxClosedIcon;
+            // Optional ideas, off by default: CompatShield has none of them.
+            p.RecombobulatorStagePrice = s.RecombobulatorStagePrice;
+            p.SpeedispenserTopUp = s.SpeedispenserTopUp;
+            p.AntiAirDeathQuotes = s.AntiAirDeathQuotes;
+            p.PackBoxGhost = s.PackBoxGhost;
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;
@@ -187,6 +199,11 @@ namespace TinkersSatchelUnofficialPatch
             {
                 p.PackBoxClosedIcon = false;
                 p.StepAside.Add("PackBoxClosedIcon is shown through this patch's Cardboard Box replacement, which is off this launch, so it is off too");
+            }
+            if (p.PackBoxGhost && !p.RemovedHookReplacements)
+            {
+                p.PackBoxGhost = false;
+                p.StepAside.Add("PackBoxGhost needs this patch's Cardboard Box replacement, which loads the box and is off this launch, so it is off too");
             }
             return p;
         }

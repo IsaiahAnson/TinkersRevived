@@ -11,7 +11,7 @@ namespace ThinkInvisible.TinkersSatchel
     }
 
     /// <summary>Cardboard Box with its closed-box sprite not loaded, as when the equipment is off.</summary>
-    public class PackBox : Item<PackBox>
+    public partial class PackBox : Item<PackBox>
     {
 #pragma warning disable CS0649, CS0169
         readonly UnityEngine.Sprite secondaryIconResource;
