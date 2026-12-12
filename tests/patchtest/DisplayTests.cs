@@ -98,6 +98,21 @@ namespace PatchTest
                 Check("displays: one line says what Seeker got, as a warning when something wasn't found",
                     CountLogged("Item displays on newer survivors: Seeker gets 3 of TinkersSatchel's item displays, 1 skipped (turned off in TinkersSatchel's config), 1 left as TinkersSatchel has them, 2 not found (TinkersSatchel changed?)") == 1);
 
+                int addedOnce = ItemDisplays.Added, saidOnce = CountLogged("Item displays on newer survivors: Seeker gets");
+                plugin.Load();
+                Check("displays: the rules go in once: a later run of the setup loop adds nothing and says nothing more",
+                    saidOnce == 1 && ItemDisplays.Added == addedOnce && CountLogged("Item displays on newer survivors: Seeker gets") == 1);
+                Check("displays: a list of modules with no displays (the early call's three) doesn't count as the items' call",
+                    !ItemDisplays.HoldsDisplays(new ThinkInvisible.TinkersSatchel.Module[] { new EarlyModule(), new EarlyModule(), new EarlyModule() })
+                    && ItemDisplays.HoldsDisplays(new ThinkInvisible.TinkersSatchel.Module[] { new EarlyModule(), a }.Where(m => m != null)));
+                Check("displays: no patch sits on a TinkersSatchel method that finds its classes by its caller",
+                    Preloader.PatchedCallerReaders(me).Count == 0);
+                var other2 = new Harmony("patchtest.displays.other");
+                other2.Patch(awake, postfix: new HarmonyMethod(typeof(Program).GetMethod(nameof(NothingAfter), BindingFlags.NonPublic | BindingFlags.Static)));
+                Check("displays: ...and a patch on Awake is found and named, so the log can say why the items would go missing",
+                    Preloader.PatchedCallerReaders(me).SequenceEqual(new[] { "TinkersSatchelPlugin.Awake" }));
+                other2.UnpatchSelf();
+
                 ItemDisplays.Reset();
                 ItemDisplays.Bodies = new[] { ("SeekerBody", "Seeker", new[] { new ItemDisplays.Rule("ShownA", "Pelvis", 0f, 0f, 0f, 0f, 0f, 0f, 1f) }) };
                 var a2 = new ShownA { idrPrefab = "prefab A2" };
@@ -159,6 +174,8 @@ namespace PatchTest
                 rules.Single(r => r.Class == "Wrangler").Scale == 0.2f);
         }
 
+        static void NothingAfter() { }
+
         static void DisplaysReal()
         {
             Real("displays real: TinkersSatchel", Plugin("TinkersSatchel.dll"), m =>
@@ -174,6 +191,15 @@ namespace PatchTest
                     && module != null && module.Methods.Any(x => x.Name == "InitAll" && x.HasBody && Calls(x).Any(c => c.Name == "GetCallingAssembly")));
                 Check("displays real: ...and the hooked method doesn't read its caller",
                     hooked != null && hooked.HasBody && !Calls(hooked).Any(c => c.Name == "GetCallingAssembly" || c.Name == "InitAll"));
+                // What a patch on the hooked method changes: its own GetExecutingAssembly, and GetCallingAssembly in what it calls.
+                bool Reads(Cecil.MethodDefinition x) => Calls(x).Any(c => c.Name == "GetCallingAssembly" || c.Name == "GetExecutingAssembly");
+                var readers = AllTypes(m).SelectMany(t => t.Methods).Where(x => x.HasBody && Reads(x)).ToList();
+                var callees = hooked == null ? new string[0] : Calls(hooked).Where(c => c.DeclaringType.Scope == m).Select(c => c.Name).Distinct().ToArray();
+                Check("displays real: ...nor does anything it calls, in any class's override (Setup steps), and the only methods that do are Module's Init ones",
+                    hooked != null && !Reads(hooked) && callees.Length >= 3 && !readers.Any(x => callees.Contains(x.Name))
+                    && readers.Count > 0 && readers.Where(x => Calls(x).Any(c => c.Name == "GetCallingAssembly"))
+                        .All(x => x.DeclaringType.FullName == ItemDisplays.LoopType && Preloader.CallerReaders.Contains(x.Name)));
+                if (hooked != null) Console.WriteLine("      reads its caller or itself: " + string.Join(", ", readers.Select(x => x.DeclaringType.Name + "." + x.Name).Distinct()) + "; the loop calls: " + string.Join(", ", callees));
                 Check("displays real: TinkersSatchelPlugin.Awake is a private instance method that sets up every module (SetupAll_PluginAwake, twice) before it returns",
                     awake != null && awake.IsPrivate && !awake.IsStatic && awake.Parameters.Count == 0
                     && Calls(awake).Count(c => c.Name == "SetupAll_PluginAwake") == 2);

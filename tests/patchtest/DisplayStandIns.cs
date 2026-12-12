@@ -2,6 +2,7 @@
 // and item bases, and a few items. The game's followerPrefab is a GameObject, which the harness can't make, so here it is
 // an object; the real checks pin the GameObject types.
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -62,13 +63,17 @@ namespace ThinkInvisible.TinkersSatchel
         void Awake()
         {
             Awoke++;
-            Module.SetupAll_PluginAwake(new Module[0]);
+            var early = new Module[] { new EarlyModule(), new EarlyModule(), new EarlyModule() };
+            Module.SetupAll_PluginAwake(early);
             SetUp?.Invoke();
-            Module.SetupAll_PluginAwake(Rest?.Invoke() ?? new Module[0]);
+            Module.SetupAll_PluginAwake((Rest?.Invoke() ?? new Module[0]).Except(early));
         }
 
         public void Load() => Awake();
     }
+
+    /// <summary>One of the three modules TinkersSatchel sets up first: no display rules.</summary>
+    public class EarlyModule : Module { }
 
     /// <summary>TinkersSatchel's item base: the rule dictionary each item hands to R2API.</summary>
     public abstract class Item : Module

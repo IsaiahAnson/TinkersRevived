@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -52,13 +53,17 @@ namespace TinkersSatchelUnofficialPatch
         static FieldInfo kindField, prefabField, childField, posField, anglesField, scaleField;
         static object parented;
         static MethodInfo add, tryGet;
-        static bool stopped;
+        static bool stopped, filled;
         public static int Added, Off, Kept, Missing;
 
         public static void Apply(Harmony h, Assembly mod, Assembly game)
         {
-            var loop = mod?.GetType(LoopType)?.GetMethod(Hook, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly);
-            if (loop == null || loop.GetParameters().Length < 1)
+            // One plain static method that takes the modules as a list; an overload, a generic one or another parameter isn't it.
+            var loops = mod?.GetType(LoopType)?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(m => m.Name == Hook && !m.IsGenericMethodDefinition && m.GetParameters().Length == 1
+                    && typeof(System.Collections.IEnumerable).IsAssignableFrom(m.GetParameters()[0].ParameterType)).ToArray();
+            var loop = loops?.Length == 1 ? loops[0] : null;
+            if (loop == null)
             {
                 Preloader.Log.LogWarning("Item displays on newer survivors: TinkersSatchel's setup loop isn't there (TinkersSatchel changed?), not applied");
                 return;
@@ -70,7 +75,7 @@ namespace TinkersSatchelUnofficialPatch
                 return;
             }
             ItemDisplays.mod = mod;
-            stopped = false;
+            stopped = filled = false;
             h.Patch(loop, postfix: new HarmonyMethod(typeof(ItemDisplays).GetMethod(nameof(Postfix), BindingFlags.NonPublic | BindingFlags.Static)));
         }
 
@@ -110,10 +115,11 @@ namespace TinkersSatchelUnofficialPatch
 
         static void Postfix(object __0)
         {
-            if (stopped) return;
+            if (stopped || filled) return;
             try
             {
-                if (HoldsDisplays(__0)) Fill();
+                // Once: a later run of the loop would count and say everything again.
+                if (HoldsDisplays(__0)) { filled = true; Fill(); }
             }
             catch (Exception e) { Stop(e); }
         }
@@ -185,7 +191,7 @@ namespace TinkersSatchelUnofficialPatch
         /// <summary>For the checks: forget what an earlier run of Apply found.</summary>
         internal static void Reset()
         {
-            stopped = false;
+            stopped = filled = false;
             Added = Off = Kept = Missing = 0;
         }
     }
