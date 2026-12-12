@@ -54,19 +54,24 @@ namespace ThinkInvisible.TinkersSatchel
     {
         public static int Awoke;
         public static System.Action SetUp;
+        /// <summary>The modules the second setup loop gets: every module but the three early ones.</summary>
+        public static System.Func<IEnumerable<Module>> Rest;
 
+        // Same order as TinkersSatchel 6.0.1: set up the three early modules (no items among them), then the rest.
         [MethodImpl(MethodImplOptions.NoInlining)]
         void Awake()
         {
             Awoke++;
+            Module.SetupAll_PluginAwake(new Module[0]);
             SetUp?.Invoke();
+            Module.SetupAll_PluginAwake(Rest?.Invoke() ?? new Module[0]);
         }
 
         public void Load() => Awake();
     }
 
     /// <summary>TinkersSatchel's item base: the rule dictionary each item hands to R2API.</summary>
-    public abstract class Item
+    public abstract class Item : Module
     {
         protected R2API.ItemDisplayRuleDict displayRules = new R2API.ItemDisplayRuleDict();
         public R2API.ItemDisplayRuleDict Rules => displayRules;
@@ -88,7 +93,7 @@ namespace ThinkInvisible.TinkersSatchel
     public sealed class NoPrefabE : DisplayItem<NoPrefabE> { }
 
     /// <summary>TinkersSatchel's equipment base keeps its own rule dictionary.</summary>
-    public abstract class Equipment
+    public abstract class Equipment : Module
     {
         protected R2API.ItemDisplayRuleDict displayRules = new R2API.ItemDisplayRuleDict();
         public R2API.ItemDisplayRuleDict Rules => displayRules;

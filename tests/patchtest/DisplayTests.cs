@@ -1,6 +1,6 @@
 // Mode "displays": item displays on newer survivors (#31). TinkersSatchel 6.0.1 gives its items display rules for the 13
-// survivors it knew. The patch adds Seeker's rules to each item's R2API rule dictionary at the end of TinkersSatchel's plugin
-// start, before R2API reads them. Runs on the stand-ins in DisplayStandIns.cs, checks the Seeker table, then ties every
+// survivors it knew. The patch adds Seeker's rules to each item's R2API rule dictionary after the setup loop of
+// TinkersSatchel's plugin start, before R2API reads them. Runs on the stand-ins in DisplayStandIns.cs, checks the Seeker table, then ties every
 // member it relies on to the real TinkersSatchel.dll, R2API.Items.dll and RoR2.dll.
 using System;
 using System.Linq;
@@ -29,6 +29,7 @@ namespace PatchTest
         static void DisplaysFill(Assembly me, Assembly other)
         {
             var awake = typeof(TinkersSatchelPlugin).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance);
+            var loop = typeof(ThinkInvisible.TinkersSatchel.Module).GetMethod("SetupAll_PluginAwake");
             var a = new ShownA { idrPrefab = "prefab A" };
             var b = new ShownB { idrPrefab = "prefab B" };
             var d = new HadD { idrPrefab = "prefab D" };
@@ -53,8 +54,8 @@ namespace PatchTest
             try
             {
                 ItemDisplays.Apply(h, other, me);
-                Check("displays: a TinkersSatchel without its plugin start gets one 'not applied' line and nothing is patched",
-                    CountLogged("Item displays on newer survivors: TinkersSatchel's plugin start isn't there (TinkersSatchel changed?), not applied") == 1 && !HasPatch(awake));
+                Check("displays: a TinkersSatchel without its setup loop gets one 'not applied' line and nothing is patched",
+                    CountLogged("Item displays on newer survivors: TinkersSatchel's setup loop isn't there (TinkersSatchel changed?), not applied") == 1 && !HasPatch(awake) && !HasPatch(loop));
                 Check("displays: a TinkersSatchel whose item base has no rule dictionary is refused",
                     ItemDisplays.Resolve(other, me) == "TinkersSatchel's item display rules aren't the expected shape (TinkersSatchel changed?)");
                 Check("displays: a game without the item display rule is refused",
@@ -62,14 +63,15 @@ namespace PatchTest
                 Check("displays: the shapes are found (the item base's displayRules, its Add and TryGetRules, the rule's fields and ParentedPrefab)",
                     ItemDisplays.Resolve(me, me) == null && ItemDisplays.RulesFieldOf(typeof(GearF))?.DeclaringType == typeof(ThinkInvisible.TinkersSatchel.Equipment));
 
+                TinkersSatchelPlugin.Rest = () => new ThinkInvisible.TinkersSatchel.Module[] { ShownA.instance, ShownB.instance, OffC.instance, HadD.instance, NoPrefabE.instance, GearF.instance }.Where(m => m != null).ToArray();
                 var plugin = new TinkersSatchelPlugin();
                 plugin.Load();
                 Check("displays: unpatched, TinkersSatchel's start gives Seeker nothing (the problem)",
                     !a.Rules.Rules.ContainsKey("SeekerBody") && !b.Rules.Rules.ContainsKey("SeekerBody") && !f.Rules.Rules.ContainsKey("SeekerBody"));
 
                 ItemDisplays.Apply(h, me, me);
-                Check("displays: patched as a postfix on TinkersSatchel's plugin start (Awake), and nothing is added before it runs",
-                    HasPatch(awake) && !a.Rules.Rules.ContainsKey("SeekerBody") && !Logged("Seeker gets"));
+                Check("displays: patched as a postfix on the setup loop TinkersSatchel's start runs (Module.SetupAll_PluginAwake), never on Awake itself, and nothing is added before it runs",
+                    HasPatch(loop) && !HasPatch(awake) && !a.Rules.Rules.ContainsKey("SeekerBody") && !Logged("Seeker gets"));
                 int awoke = TinkersSatchelPlugin.Awoke;
                 plugin.Load();
                 var ra = a.Rules.Rules.TryGetValue("SeekerBody", out var x) ? x : new ItemDisplayRule[0];
@@ -119,6 +121,7 @@ namespace PatchTest
             finally
             {
                 h.UnpatchSelf();
+                TinkersSatchelPlugin.Rest = null;
                 ItemDisplays.Bodies = saved;
                 ItemDisplays.PrefabOf = null;
                 ItemDisplays.Reset();
@@ -161,7 +164,16 @@ namespace PatchTest
             Real("displays real: TinkersSatchel", Plugin("TinkersSatchel.dll"), m =>
             {
                 var plugin = m.GetType(ItemDisplays.PluginType);
-                var awake = Method(plugin, ItemDisplays.Hook);
+                var awake = Method(plugin, "Awake");
+                var module = m.GetType(ItemDisplays.LoopType);
+                var hooked = Method(module, ItemDisplays.Hook);
+                Check("displays real: the hooked method is Module.SetupAll_PluginAwake, static, with the modules to set up as its one parameter",
+                    hooked != null && hooked.Name == "SetupAll_PluginAwake" && hooked.IsStatic && hooked.Parameters.Count == 1);
+                Check("displays real: Awake finds TinkersSatchel's module classes through Module.InitAll, which reads Assembly.GetCallingAssembly, so Awake itself is never patched (on the game's Mono a patched Awake has another caller and no item is created)",
+                    awake != null && Calls(awake).Any(c => c.Name == "InitAll")
+                    && module != null && module.Methods.Any(x => x.Name == "InitAll" && x.HasBody && Calls(x).Any(c => c.Name == "GetCallingAssembly")));
+                Check("displays real: ...and the hooked method doesn't read its caller",
+                    hooked != null && hooked.HasBody && !Calls(hooked).Any(c => c.Name == "GetCallingAssembly" || c.Name == "InitAll"));
                 Check("displays real: TinkersSatchelPlugin.Awake is a private instance method that sets up every module (SetupAll_PluginAwake, twice) before it returns",
                     awake != null && awake.IsPrivate && !awake.IsStatic && awake.Parameters.Count == 0
                     && Calls(awake).Count(c => c.Name == "SetupAll_PluginAwake") == 2);

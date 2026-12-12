@@ -52,6 +52,16 @@ Not run yet. Default profile, hosting, CompatShield off, after `dist\install.log
 
 Report: the rerolled prices against the stage's own, how the top-up felt and what it cost, which quote showed, and how close the box preview was to where things landed. Results go on #36, #38, #40 and #35.
 
+## 2026-12-12: 0.2.8 lab boots (RunPilot bot round, isolated profile)
+
+A bot booted the game on a lab profile holding TinkersSatchel 6.0.1, its dependencies, this patch and Tinkers Revived 0.3.0, and started a 25 s single-player run each time. Evidence level: isolated lab profile. It doesn't replace a person seeing it in a normal game.
+
+- **0.2.8 as first built removed every TinkersSatchel item.** The Seeker displays were a postfix on `TinkersSatchelPlugin.Awake`. `Awake` finds TinkersSatchel's module classes through `Module.InitAll`, which reads `Assembly.GetCallingAssembly`; in the game a patched `Awake` has another caller, so no module was created. The log showed 12 `Item setup isolation: .<step> threw and was skipped` warnings with no item name, six `not applied` warnings and `Seeker gets 0 of TinkersSatchel's item displays`. The offline checks couldn't see it: on the harness's runtime a patched method still reports its own assembly.
+- **Same profile with 0.2.7:** 10 of 10 rows pass, `rebuilt 12 item setup steps`.
+- **Fix:** the postfix is now on `Module.SetupAll_PluginAwake`, the setup loop `Awake` runs, and acts after the call that held items or equipment. `Awake` is never patched.
+- **0.2.8 with the fix:** 10 of 10 rows pass, `rebuilt 12 item setup steps`, `Seeker gets 31 of TinkersSatchel's item displays`, no `threw and was skipped` or `not applied` line. The displays themselves were not looked at.
+- `tools\run_tests.ps1`: 862 pass, 2 fail. `displays` is 48 (+3: the hooked method is the setup loop, `Awake` reads its caller through `InitAll` so it is never patched, the hooked method doesn't). The 2 fails are `stepaside real` checks that read CompatShield's DLL, which is turned off on this PC right now; they don't touch this change.
+
 ## 2026-12-07: offline checks for 0.2.8 (no game)
 
 `tools\run_tests.ps1`: **861 pass, 0 fail, 0 skip**. 0.2.8 adds one visual in section `7. Missing visuals`, on by default, every PC, set up at the end of TinkersSatchel's plugin start:

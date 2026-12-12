@@ -11,8 +11,11 @@ namespace TinkersSatchelUnofficialPatch
     /// knew, keyed by body name in an R2API ItemDisplayRuleDict (displayRules.Add("CommandoBody", ...)), so a survivor added
     /// since shows none of its items. Each item hands that dictionary itself to R2API (new CustomItem(def, displayRules)),
     /// and R2API reads it when the game builds its item display rule sets, after every plugin has started. A postfix on
-    /// TinkersSatchelPlugin.Awake, which runs once every item is set up, adds one more body to each dictionary in
-    /// TinkersSatchel's own shape: a parented copy of the item's idrPrefab on one bone. An item turned off in TinkersSatchel's
+    /// Module.SetupAll_PluginAwake, the setup loop TinkersSatchelPlugin.Awake runs (first for three early modules, then for
+    /// every item), adds one more body to each dictionary once the call that held items is done, in TinkersSatchel's own
+    /// shape: a parented copy of the item's idrPrefab on one bone. Never a patch on Awake itself: Awake finds TinkersSatchel's
+    /// module classes through Assembly.GetCallingAssembly, and on the game's Mono a patched Awake has another caller, so no
+    /// item is created at all (seen in a lab boot, 2026-12-12). An item turned off in TinkersSatchel's
     /// config has no instance and is skipped; a body the item already has rules for is left as it is. Not deferred to the
     /// first run start like the others: by then R2API has used the dictionaries. Visuals only. Every PC: each PC builds its
     /// own displays.
@@ -21,7 +24,7 @@ namespace TinkersSatchelUnofficialPatch
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-        public const string Namespace = "ThinkInvisible.TinkersSatchel.", PluginType = Namespace + "TinkersSatchelPlugin", Hook = "Awake",
+        public const string Namespace = "ThinkInvisible.TinkersSatchel.", PluginType = Namespace + "TinkersSatchelPlugin", LoopType = Namespace + "Module", Hook = "SetupAll_PluginAwake",
             ItemBase = Namespace + "Item", RulesField = "displayRules", PrefabProperty = "idrPrefab", RuleType = "RoR2.ItemDisplayRule",
             Parented = "ParentedPrefab";
 
@@ -54,10 +57,10 @@ namespace TinkersSatchelUnofficialPatch
 
         public static void Apply(Harmony h, Assembly mod, Assembly game)
         {
-            var awake = mod?.GetType(PluginType)?.GetMethod(Hook, Declared);
-            if (awake == null)
+            var loop = mod?.GetType(LoopType)?.GetMethod(Hook, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly);
+            if (loop == null || loop.GetParameters().Length < 1)
             {
-                Preloader.Log.LogWarning("Item displays on newer survivors: TinkersSatchel's plugin start isn't there (TinkersSatchel changed?), not applied");
+                Preloader.Log.LogWarning("Item displays on newer survivors: TinkersSatchel's setup loop isn't there (TinkersSatchel changed?), not applied");
                 return;
             }
             var why = Resolve(mod, game);
@@ -68,7 +71,7 @@ namespace TinkersSatchelUnofficialPatch
             }
             ItemDisplays.mod = mod;
             stopped = false;
-            h.Patch(awake, postfix: new HarmonyMethod(typeof(ItemDisplays).GetMethod(nameof(Postfix), BindingFlags.NonPublic | BindingFlags.Static)));
+            h.Patch(loop, postfix: new HarmonyMethod(typeof(ItemDisplays).GetMethod(nameof(Postfix), BindingFlags.NonPublic | BindingFlags.Static)));
         }
 
         /// <summary>Finds the rule dictionary's Add and TryGetRules and the game's rule fields. Null when all are there.</summary>
@@ -105,11 +108,23 @@ namespace TinkersSatchelUnofficialPatch
             return null;
         }
 
-        static void Postfix()
+        static void Postfix(object __0)
         {
             if (stopped) return;
-            try { Fill(); }
+            try
+            {
+                if (HoldsDisplays(__0)) Fill();
+            }
             catch (Exception e) { Stop(e); }
+        }
+
+        /// <summary>True for the loop call that set up items or equipment: the early call's three modules have no displays.</summary>
+        internal static bool HoldsDisplays(object modules)
+        {
+            if (!(modules is System.Collections.IEnumerable all)) return false;
+            foreach (var m in all)
+                if (m != null && RulesFieldOf(m.GetType()) != null) return true;
+            return false;
         }
 
         internal static void Fill()
