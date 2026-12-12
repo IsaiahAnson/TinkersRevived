@@ -24,7 +24,7 @@ namespace PatchTest
     public static partial class Program
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed" };
+        public static readonly string[] Modes = { "hooks", "isolation", "autoconfig", "language", "guards", "stepaside", "settings", "loadpath", "census", "lookup", "rebuild", "removed", "meleefit" };
 
         static int failures, skips;
         static readonly List<string> logs = new List<string>();
@@ -71,6 +71,7 @@ namespace PatchTest
                     case "lookup": Lookup(); break;
                     case "rebuild": Rebuild(); break;
                     case "removed": Removed(); break;
+                    case "meleefit": MeleeFit(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;

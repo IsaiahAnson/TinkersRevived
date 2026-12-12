@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.
 
-**Status:** private test build (0.2.1). Not published anywhere.
+**Status:** private test build (0.2.2). Not published anywhere.
 
 TinkersSatchel 6.0.1 is deprecated on Thunderstore and was written for the game before 1.5.0. This patch lets it finish loading on Risk of Rain 2 1.5.x, and since 0.2.0 it brings back the items whose hooks the game removed.
 
@@ -57,11 +57,12 @@ What this changes: at TinkersSatchel's first install, each of the six items' ins
 - Go Faster: its stripes on the utility skill icon come from `SkillIcon.LateUpdate`, which replaced `Update`.
 - Mug and Timelost Rum: their handling of Rex's flower runs in `AimThrowableBase.FireProjectile`, which fires it now.
 - Unstable Bomb: a bomb in an out-of-bounds zone is skipped the same way through `MapZone.TryZoneStart`, which returns bool since 1.5.0.
+- Timelost Rum's melee copies: game 1.5.1 moved melee damage from `OverlapAttack.PerformDamage` to `PerformDamageServer`, so the IL hook that queues the copies no longer fits. TinkersSatchel's own melee step runs in `PerformDamageServer` instead, right before each hit's damage, where the hook placed it, and leaves the hit's own code as it was, so other patches that look for it still find it. This only happens where the game's `PerformDamage` no longer deals the damage itself. This part runs on the host, as before. If `PerformDamageServer` isn't the expected shape, one line says melee hits don't get Rum copies, and the rest of Timelost Rum still loads.
 
 The items' effects and numbers are TinkersSatchel's own; this only moves each hook to the method the game uses now. The items still have to be turned on in TinkersSatchel's own config, and turning one on or off during a game uses the same rebuilt setup.
 Who needs it: every PC, because the items have to load the same way on each. Tested: offline checks only; not tested in game yet.
 Turn it off: `RemovedHookReplacements = false`. It needs `ItemSetupIsolation` and `HandlerLookup`, and turns itself off (with a log line) when either is off. Unstable Bomb's part also needs `SkipOutdatedHooks`.
-If a replacement throws 10 times, it switches itself off until the game restarts and logs that. A hook in one of these items that no longer fits the game is skipped and logged, the same way `SkipOutdatedHooks` does, and the rest of the item still loads.
+If a replacement throws 10 times, it switches itself off until the game restarts and logs that. A hook in one of these items that no longer fits the game is skipped and logged, the same way `SkipOutdatedHooks` does, and the rest of the item still loads. So is an IL hook that fails as it applies.
 
 **A taunted enemy whose target has no body**
 While an enemy is taunted, TinkersSatchel's taunt tick looks up the body of the enemy's current target. When that target is still there but has no body, the lookup fails on every physics tick.
@@ -131,7 +132,7 @@ In the log, look for `[TinkersSatchel Unofficial Patch]`. When it works, you'll 
 - `Removed hooks: items whose setup uses a hook this game version removed get that setup rebuilt at TinkersSatchel's first install`
 - `Removed hooks: rebuilt 12 item setup steps without their removed hook ...`, once TinkersSatchel installs its items
 - `Handler lookup: skipped ...`, once for each handler that can't load on this game version
-- `Removed hooks: <item> ...`, once for each of the seven items that is turned on, when it first installs
+- `Removed hooks: <item> ...`, once for each replacement of an item that is turned on, when it first installs (Timelost Rum has two: its flower and its melee copies)
 - `Item text: ...`
 - `Taunt stale target: ...`, at the first run start
 

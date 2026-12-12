@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
+using Cecil = Mono.Cecil;
 
 namespace TinkersSatchelUnofficialPatch
 {
@@ -21,6 +25,10 @@ namespace TinkersSatchelUnofficialPatch
     /// AimThrowableBase fires it, so their flower handling runs there when the state is AimFlower.</item>
     /// <item>Unstable Bomb: MapZone.TryZoneStart now returns bool, so its hook doesn't fit. A bomb in an out-of-bounds zone
     /// is skipped the same way, returning false (nothing happened).</item>
+    /// <item>Timelost Rum's melee copies (a refit: the hook still exists but no longer fits). Since game 1.5.1
+    /// OverlapAttack.PerformDamage hands each melee hit to PerformDamageServer, so its IL hook finds no TakeDamage call and
+    /// fails as it applies. The mod's own step (its compiled lambda, which queues the delayed copies) runs in
+    /// PerformDamageServer instead, right before each hit's TakeDamage, as the IL hook put it. Host only, like the original.</item>
     /// </list>
     /// Everything is found by name when an item first installs (the game is running by then), never while DLLs load.
     /// </summary>
@@ -29,8 +37,15 @@ namespace TinkersSatchelUnofficialPatch
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         public const string GoldenGearKey = "GoldenGear.CharacterMaster_GiveMoney", WranglerKey = "Wrangler.GenericSkill_RunRecharge",
             PackBoxKey = "PackBox.EquipmentIcon_Update", GoFasterKey = "GoFaster.SkillIcon_Update", MugKey = "Mug.AimFlower_FireProjectile",
-            RumKey = "TimelostRum.AimFlower_FireProjectile", UnstableBombKey = "UnstableBomb.MapZone_TryZoneStart";
-        public static readonly string[] Keys = { GoldenGearKey, WranglerKey, PackBoxKey, GoFasterKey, MugKey, RumKey, UnstableBombKey };
+            RumKey = "TimelostRum.AimFlower_FireProjectile", UnstableBombKey = "UnstableBomb.MapZone_TryZoneStart",
+            RumMeleeKey = "TimelostRum.OverlapAttack_PerformDamage";
+        public static readonly string[] Keys = { GoldenGearKey, WranglerKey, PackBoxKey, GoFasterKey, MugKey, RumKey, UnstableBombKey, RumMeleeKey };
+        /// <summary>Hooks that still exist but no longer fit this game version: handler key, and the hook it subscribes
+        /// (Class.Event). ItemRebuild switches the replacement instead of subscribing the mod's handler.</summary>
+        public static readonly Dictionary<string, string> Refits = new Dictionary<string, string>
+        {
+            [RumMeleeKey] = "IL.RoR2.OverlapAttack.PerformDamage",
+        };
         const string Ns = "ThinkInvisible.TinkersSatchel.";
 
         static Harmony harmony;
@@ -45,7 +60,7 @@ namespace TinkersSatchelUnofficialPatch
         public static int Errors;
 
         // The installed item for each replacement (null while that item is off).
-        static object goldenGear, wrangler, packBox, goFaster, mug, rum, unstableBomb;
+        static object goldenGear, wrangler, packBox, goFaster, mug, rum, unstableBomb, rumMelee;
 
         /// <summary>One switch per removed hook: (item, on). ItemRebuild and the hook guard flip them as items install.</summary>
         public static Dictionary<string, Action<object, bool>> Create(Harmony h, Assembly modAsm)
@@ -79,6 +94,7 @@ namespace TinkersSatchelUnofficialPatch
                 case MugKey: return mug;
                 case RumKey: return rum;
                 case UnstableBombKey: return unstableBomb;
+                case RumMeleeKey: return rumMelee;
                 default: return null;
             }
         }
@@ -94,6 +110,7 @@ namespace TinkersSatchelUnofficialPatch
                 case MugKey: mug = item; break;
                 case RumKey: rum = item; break;
                 case UnstableBombKey: unstableBomb = item; break;
+                case RumMeleeKey: rumMelee = item; break;
             }
         }
 
@@ -116,7 +133,9 @@ namespace TinkersSatchelUnofficialPatch
                 catch (Exception e)
                 {
                     failed.Add(key);
-                    Preloader.Log.LogWarning($"Removed hooks: the replacement for {key} isn't the expected shape (the game or TinkersSatchel changed?), not applied: {Preloader.Innermost(e).Message}");
+                    Preloader.Log.LogWarning(key == RumMeleeKey
+                        ? $"Removed hooks: Timelost Rum's melee step doesn't fit this game version, so melee hits don't get Rum copies ({Preloader.Innermost(e).Message})"
+                        : $"Removed hooks: the replacement for {key} isn't the expected shape (the game or TinkersSatchel changed?), not applied: {Preloader.Innermost(e).Message}");
                     return;
                 }
             }
@@ -294,6 +313,38 @@ namespace TinkersSatchelUnofficialPatch
                     ubExplode = ModType("ProjectileExplodeOnDeath");
                     Patch(target, prefix: nameof(TryZoneStartPrefix));
                     return "Unstable Bomb's out-of-bounds check runs on MapZone.TryZoneStart, which returns bool since game 1.5.0";
+                }
+                case RumMeleeKey:
+                {
+                    var rumType = ModType("TimelostRum");
+                    var step = RumMeleeStep(rumType);
+                    var ps = step.GetParameters();
+                    if (ps.Length != 2 || ps.Any(p => p.ParameterType.IsValueType)) throw new InvalidOperationException("the melee step isn't (HealthComponent, DamageInfo)");
+                    var overlap = GameType(OverlapType);
+                    var target = overlap.GetMethod("PerformDamageServer", Any) ?? throw new MissingMethodException(overlap.FullName, "PerformDamageServer");
+                    // (item, victim, damageInfo) -> the item's own step, its result dropped (the IL hook passed it on unchanged).
+                    var dm = new DynamicMethod("TimelostRum.MeleeStep", typeof(void), new[] { typeof(object), typeof(object), typeof(object) }, rumType.Module, true);
+                    var il = dm.GetILGenerator();
+                    il.Emit(OpCodes.Ldarg_0);
+                    il.Emit(OpCodes.Castclass, rumType);
+                    il.Emit(OpCodes.Ldarg_1);
+                    il.Emit(OpCodes.Castclass, ps[0].ParameterType);
+                    il.Emit(OpCodes.Ldarg_2);
+                    il.Emit(OpCodes.Castclass, ps[1].ParameterType);
+                    il.Emit(OpCodes.Call, step);
+                    if (step.ReturnType != typeof(void)) il.Emit(OpCodes.Pop);
+                    il.Emit(OpCodes.Ret);
+                    rumMeleeStep = (Action<object, object, object>)dm.CreateDelegate(typeof(Action<object, object, object>));
+                    var transpiler = typeof(RemovedHooks).GetMethod(nameof(RumMeleeTranspiler), BindingFlags.NonPublic | BindingFlags.Static);
+                    rumMeleeMisfit = "PerformDamageServer wasn't patched";
+                    harmony.Patch(target, transpiler: new HarmonyMethod(transpiler));
+                    if (rumMeleeMisfit != null)
+                    {
+                        // The transpiler left the method as it was; take it off again so nothing of it stays.
+                        harmony.Unpatch(target, transpiler);
+                        throw new InvalidOperationException(rumMeleeMisfit);
+                    }
+                    return "Timelost Rum queues its melee copies in OverlapAttack.PerformDamageServer, where game 1.5.1 moved the damage its PerformDamage hook looked for (host only)";
                 }
                 default:
                     throw new ArgumentException(key);
@@ -487,6 +538,126 @@ namespace TinkersSatchelUnofficialPatch
                 try { rumIgnore.Set(__state.Rum, (int)rumIgnore.Get(__state.Rum) - 1); }
                 catch (Exception e) { Fail(RumKey, e); }
             }
+        }
+
+        // ---------- Timelost Rum: melee copies ----------
+
+        /// <summary>The game type holding PerformDamageServer; the harness points it at stand-ins that don't fit.</summary>
+        internal static string OverlapType = "RoR2.OverlapAttack";
+        static Action<object, object, object> rumMeleeStep;
+        static string rumMeleeMisfit;
+        static bool rumMeleeLostReported;
+
+        /// <summary>Whether a hook in <see cref="Refits"/> really no longer fits, judged from the game's own code (not what
+        /// other patches made of it). True when it can't tell: the replacement then checks its own fit as it switches on.</summary>
+        public static bool RefitNeeded(string key)
+        {
+            try
+            {
+                switch (key)
+                {
+                    case RumMeleeKey:
+                        // TinkersSatchel's IL hook looks for the TakeDamage call in PerformDamage, which game 1.5.1 moved out.
+                        var performDamage = GameType(OverlapType).GetMethods(Any).Where(m => m.Name == "PerformDamage").ToList();
+                        return performDamage.Count == 0 || !performDamage.Any(m => OriginalInstructions(m).Any(IsTakeDamage));
+                }
+            }
+            catch { }
+            return true;
+        }
+
+        /// <summary>PatchProcessor.GetOriginalInstructions(method, null), called by reflection: its ILGenerator parameter can't be
+        /// named from netstandard2.1 (CS7069).</summary>
+        static List<CodeInstruction> OriginalInstructions(MethodBase method)
+        {
+            var get = typeof(PatchProcessor).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == "GetOriginalInstructions" && m.GetParameters().Length == 2 && !m.GetParameters()[1].ParameterType.IsByRef);
+            return (List<CodeInstruction>)get.Invoke(null, new object[] { method, null });
+        }
+
+        /// <summary>TinkersSatchel's own melee step: the (HealthComponent, DamageInfo) lambda its OverlapAttack_PerformDamage IL
+        /// hook puts before TakeDamage. Found through the hook's ldftn, since the compiler picks the lambda's name.</summary>
+        static MethodInfo RumMeleeStep(Type rumType)
+        {
+            var path = ItemRebuild.ModPath?.Invoke() ?? mod.Location;
+            using (var md = Cecil.ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(path))))
+            {
+                var td = md.GetType(rumType.FullName) ?? throw new MissingMemberException(rumType.FullName);
+                var hook = td.Methods.FirstOrDefault(m => m.Name == "OverlapAttack_PerformDamage" && m.HasBody)
+                    ?? throw new MissingMethodException(rumType.FullName, "OverlapAttack_PerformDamage");
+                var steps = hook.Body.Instructions
+                    .Where(i => i.OpCode.Code == Cecil.Cil.Code.Ldftn && i.Operand is Cecil.MethodReference r && r.HasThis
+                        && r.DeclaringType.FullName == td.FullName && r.ReturnType.FullName == "RoR2.DamageInfo" && r.Parameters.Count == 2
+                        && r.Parameters[0].ParameterType.FullName == "RoR2.HealthComponent" && r.Parameters[1].ParameterType.FullName == "RoR2.DamageInfo")
+                    .Select(i => (Cecil.MethodReference)i.Operand)
+                    .ToList();
+                if (steps.Count != 1) throw new InvalidOperationException($"OverlapAttack_PerformDamage has {steps.Count} melee steps, expected 1");
+                return HandlerLookup.Find(rumType, steps[0]) as MethodInfo ?? throw new MissingMethodException(rumType.FullName, steps[0].Name);
+            }
+        }
+
+        static bool IsTakeDamage(CodeInstruction ci) =>
+            (ci.opcode == OpCodes.Callvirt || ci.opcode == OpCodes.Call) && ci.operand is MethodInfo m && m.Name == "TakeDamage" && m.ReturnType == typeof(void)
+            && m.DeclaringType?.FullName == "RoR2.HealthComponent" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.FullName == "RoR2.DamageInfo";
+
+        static bool IsLoadLocal(CodeInstruction ci) =>
+            ci.opcode == OpCodes.Ldloc || ci.opcode == OpCodes.Ldloc_S || ci.opcode == OpCodes.Ldloc_0 || ci.opcode == OpCodes.Ldloc_1
+            || ci.opcode == OpCodes.Ldloc_2 || ci.opcode == OpCodes.Ldloc_3;
+
+        /// <summary>Why Timelost Rum's melee step doesn't fit <paramref name="list"/>, or null with <paramref name="take"/> at
+        /// the one TakeDamage call, whose two arguments are local variables (game 1.5.1: healthComponent, damageInfo).</summary>
+        internal static string MeleeMisfit(List<CodeInstruction> list, out int take)
+        {
+            take = -1;
+            var at = new List<int>();
+            for (int i = 0; i < list.Count; i++)
+                if (IsTakeDamage(list[i])) at.Add(i);
+            if (at.Count != 1) return $"PerformDamageServer has {at.Count} HealthComponent.TakeDamage calls, expected 1";
+            if (at[0] < 2 || !IsLoadLocal(list[at[0] - 2]) || !IsLoadLocal(list[at[0] - 1]))
+                return "PerformDamageServer's TakeDamage call doesn't take two local variables";
+            take = at[0];
+            return null;
+        }
+
+        /// <summary>Puts RumMeleeHit(victim, damageInfo) right before the one HealthComponent.TakeDamage(DamageInfo) call, where
+        /// TinkersSatchel's IL hook put its step. It loads the call's two locals again ahead of the call's own loads and leaves
+        /// those, and the call, as they are, so other patches looking for "ldloc; ldloc; TakeDamage" (OverlapHitGuard) still find
+        /// it. Any other shape leaves the method as it is.</summary>
+        static IEnumerable<CodeInstruction> RumMeleeTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var list = instructions.ToList();
+            rumMeleeMisfit = MeleeMisfit(list, out int take);
+            if (rumMeleeMisfit != null)
+            {
+                // Harmony runs this again whenever another patch lands on the method; say so if the call stopped fitting.
+                if (ready.Contains(RumMeleeKey) && !rumMeleeLostReported)
+                {
+                    rumMeleeLostReported = true;
+                    Preloader.Log.LogWarning($"Removed hooks: Timelost Rum's melee step no longer fits ({rumMeleeMisfit}), so melee hits don't get Rum copies");
+                }
+                return list;
+            }
+            var victim = list[take - 2];
+            var damageInfo = list[take - 1];
+            // Jumps to the victim load now land on the step's first load. Exception blocks stay where they were.
+            var first = new CodeInstruction(victim.opcode, victim.operand).MoveLabelsFrom(victim);
+            list.InsertRange(take - 2, new[]
+            {
+                first,
+                new CodeInstruction(damageInfo.opcode, damageInfo.operand),
+                new CodeInstruction(OpCodes.Call, typeof(RemovedHooks).GetMethod(nameof(RumMeleeHit))),
+            });
+            return list;
+        }
+
+        /// <summary>Called by PerformDamageServer right before each melee hit's TakeDamage: Timelost Rum's own step for the hit
+        /// (it rolls and queues the delayed copies; its Run.FixedUpdate hook deals them). An error skips the step, never the hit.</summary>
+        public static void RumMeleeHit(object victim, object damageInfo)
+        {
+            var item = rumMelee;
+            if (item == null || victim == null || damageInfo == null) return;
+            try { rumMeleeStep(item, victim, damageInfo); }
+            catch (Exception e) { Fail(RumMeleeKey, e); }
         }
 
         // ---------- Unstable Bomb ----------

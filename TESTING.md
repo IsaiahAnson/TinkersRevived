@@ -2,6 +2,14 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## 2026-12-06: offline checks for 0.2.2 (no game)
+
+`tools\run_tests.ps1`: **350 pass, 0 fail, 0 skip**. 0.2.2 adds Timelost Rum's melee copies (#21) and the skip for an IL hook that fails as it applies:
+
+- `rebuild` (84, +15): a stand-in item shaped like Timelost Rum's install on 1.5.1 (a removed hook, an IL hook that still exists but no longer fits, one that throws as it applies, then a live hook) runs to the end. The IL hook that throws is skipped and logged once by name, and the refit's replacement switches on in the item's own order and off again at uninstall. Against the real TinkersSatchel 6.0.1: `TimelostRum.Install` subscribes `OverlapAttack_PerformDamage` to `IL.RoR2.OverlapAttack.PerformDamage`, its uninstall leaves it in, and the hook has exactly one melee step, which queues into the list Rum's `Run.FixedUpdate` hook deals. A stand-in item whose only problem is a refit is rebuilt too, and its uninstall (nothing removed) is rebuilt with it so the refit switches off.
+- `removed` (101, +18): on a stand-in of 1.5.1's `OverlapAttack`, the melee step runs once per hit, right before that hit's `TakeDamage`, with the same `DamageInfo`. The item's own checks still decide, a throw skips the step but never the hit, and the step does nothing while off. A transpiler added afterwards still sees a finished void call, then `ldloc; ldloc; TakeDamage` (the shape the zone-damage guard in OverlapHitGuard needs), and the step survives that re-patch. Against the real RoR2.dll: `PerformDamage` no longer calls `TakeDamage`, `PerformDamageServer` calls it exactly once, and the host's melee hits and client-reported hits all go through `PerformDamageServer`. Its `TakeDamage` arguments are two locals, loaded right after a void call.
+- `meleefit` (10, new mode): a `PerformDamageServer` with two `TakeDamage` calls doesn't fit. One plain line says melee hits don't get Rum copies, the method keeps no patch, nothing retries, and Timelost Rum's flower replacement still switches on. A `TakeDamage` call whose arguments aren't two locals doesn't fit either. The refit is only used where `PerformDamage` no longer calls `TakeDamage` (a stand-in of the older shape runs TinkersSatchel's own hook), and counts as needed when that can't be read.
+
 ## 2026-12-06: offline checks for 0.2.1 (no game)
 
 `tools\run_tests.ps1`: **307 pass, 0 fail, 0 skip**. 0.2.1 adds `WranglerRechargeBoost`: the `removed` mode now expects x1.4 at one stack and x2.2 at three, plus one check that the setting off gives TinkersSatchel's own x0.4 and x1.2; `stepaside` checks the setting reaches the plan. Everything else is as 0.2.0.
