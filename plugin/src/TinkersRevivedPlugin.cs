@@ -17,7 +17,7 @@ namespace TinkersRevived
     {
         public const string Guid = "com.Mentalize.TinkersRevived";
         public const string Name = "Tinkers Revived";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
 
         public static ManualLogSource Log { get; private set; }
         public static Settings Cfg { get; private set; }
@@ -36,6 +36,9 @@ namespace TinkersRevived
             MimicItem.Hook();
             RucksackItem.Register();
             RucksackItem.Hook();
+            var harmony = new HarmonyLib.Harmony(Guid);
+            GupRayItem.Register();
+            GupRayItem.Hook(harmony);
         }
     }
 }

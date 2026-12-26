@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Gup Ray is back (#4), enabled by default (turn it off with `[Gup Ray] Enabled = false`): a void red item corrupting TinkersSatchel's Shrink Ray. Hitting an enemy splits it into 2 smaller, weaker copies (`25%` health/damage, `50%` size/speed per split) via `BodySplitter`, propagating `CombatSquad` membership before quietly removing the original (no death event / Sacrifice farm).
+- New settings: `[Gup Ray] Enabled` (true), `SplitCooldown` (5), `SplitLimit` (20).
+- Version bumped to `0.4.0` because new registered content changes the multiplayer compatibility check.
+
 ## 0.3.0
 
 ### Combined repository and preloader patcher

@@ -1,8 +1,8 @@
 {
   "name": "TinkersRevived",
-  "version_number": "0.3.0",
+  "version_number": "0.4.0",
   "website_url": "https://github.com/IsaiahAnson/TinkersRevived",
-  "description": "Patches TinkersSatchel 6.0.1 for RoR2 1.5.x and revives Artifact of Reconfiguration, Mostly-Tame Mimic and Scavenger's Rucksack. Needs TinkersSatchel; contains none of its files. Not made by ThinkInvis.",
+  "description": "Patches TinkersSatchel 6.0.1 for RoR2 1.5.x and revives Artifact of Reconfiguration, Mostly-Tame Mimic, Scavenger's Rucksack and Gup Ray. Needs TinkersSatchel; contains none of its files. Not made by ThinkInvis.",
   "dependencies": [
     "bbepis-BepInExPack-5.4.2122",
     "ThinkInvis-TinkersSatchel-6.0.1",

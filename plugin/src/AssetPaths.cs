@@ -30,5 +30,6 @@ namespace TinkersRevived
         public const string EquipmentMultishopCard = "RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset";
         public const string PlaceholderIcon = "RoR2/Base/Common/MiscIcons/texMysteryIcon.png";
         public const string PlaceholderModel = "RoR2/Base/Mystery/PickupMystery.prefab";
+        public const string GupSplitEffect = "RoR2/DLC1/Gup/GupExplosion.prefab";
     }
 }
