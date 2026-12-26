@@ -30,6 +30,7 @@ namespace PatchTest
             DispenserIdea(me, other);
             QuotesIdea(me, other);
             PreviewIdea(me, other);
+            OptInIdeas(me, other);
             IdeasReal();
         }
 

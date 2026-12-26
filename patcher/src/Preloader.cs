@@ -101,6 +101,8 @@ namespace TinkersSatchelUnofficialPatch
             Guarded("Anti-Air death quotes text", () => AntiAirDeathQuotes.Text(GameAssembly()));
             if (plan.AntiAirDeathQuotes) Guarded("Anti-Air death quotes", () => AntiAirDeathQuotes.Apply(h, mod, GameAssembly()));
             if (plan.PackBoxGhost) Guarded("Cardboard Box preview", () => PackBoxGhost.Apply(h, mod, GameAssembly()));
+            if (plan.PinballVelocityLead) Guarded("Pinball Wizard velocity lead", () => PinballVelocityLead.Apply(h, mod, GameAssembly()));
+            if (plan.WranglerAimAssist) Guarded("RC Controller aim assist", () => WranglerAimAssist.Apply(h, mod, GameAssembly()));
             Guarded("Caller check", () =>
             {
                 var bad = PatchedCallerReaders(mod);
@@ -182,7 +184,7 @@ namespace TinkersSatchelUnofficialPatch
         public bool SkipOutdatedHooks, ItemTextRefresh, ItemSetupIsolation, AutoConfigUpdate, TauntStaleTarget, IcarusMissingMaster, HeadsetNoInventory,
             HandlerLookup, RemovedHookReplacements, WranglerRechargeBoost = true, GoFasterRexLaunch, DefibHealSources, ClawPurchaseEvent, BrokenDroneEffects, NautilusExactSelfHit, PinballPhaseRound,
             GoFasterHuntressBlink, GoFasterSurvivorBoosts, GoFasterIceWallLaunchPad, TauntVisuals, ChestplateMaterial, PackBoxClosedIcon, NewSurvivorDisplays,
-            RecombobulatorStagePrice, SpeedispenserTopUp, AntiAirDeathQuotes, PackBoxGhost;
+            RecombobulatorStagePrice, SpeedispenserTopUp, AntiAirDeathQuotes, PackBoxGhost, PinballVelocityLead, WranglerAimAssist;
         public Dictionary<string, float> GoFasterFracs = Settings.Numbers.ToDictionary(n => n.key, n => n.value);
         public readonly List<string> StepAside = new List<string>();
 
@@ -225,6 +227,8 @@ namespace TinkersSatchelUnofficialPatch
             p.SpeedispenserTopUp = s.SpeedispenserTopUp;
             p.AntiAirDeathQuotes = s.AntiAirDeathQuotes;
             p.PackBoxGhost = s.PackBoxGhost;
+            p.PinballVelocityLead = s.PinballVelocityLead;
+            p.WranglerAimAssist = s.WranglerAimAssist;
             if (p.RemovedHookReplacements && !(p.ItemSetupIsolation && p.HandlerLookup))
             {
                 p.RemovedHookReplacements = false;

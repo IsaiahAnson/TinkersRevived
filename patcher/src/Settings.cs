@@ -22,7 +22,8 @@ namespace TinkersSatchelUnofficialPatch
             WranglerRechargeBoost = true, GoFasterRexLaunch = true, DefibHealSources = true, ClawPurchaseEvent = true,
             BrokenDroneEffects = true, NautilusExactSelfHit = true, PinballPhaseRound = true, GoFasterHuntressBlink = true, GoFasterSurvivorBoosts = true, GoFasterIceWallLaunchPad = false,
             TauntVisuals = true, ChestplateMaterial = true, PackBoxClosedIcon = true, NewSurvivorDisplays = true,
-            RecombobulatorStagePrice = false, SpeedispenserTopUp = false, AntiAirDeathQuotes = false, PackBoxGhost = false;
+            RecombobulatorStagePrice = false, SpeedispenserTopUp = false, AntiAirDeathQuotes = false, PackBoxGhost = false,
+            PinballVelocityLead = false, WranglerAimAssist = false;
 
         /// <summary>The Go Faster numbers, by key (see Numbers).</summary>
         public readonly Dictionary<string, float> Fracs = Numbers.ToDictionary(n => n.key, n => n.value);
@@ -132,6 +133,12 @@ namespace TinkersSatchelUnofficialPatch
                 "Cardboard Box: while placing, only a floating arrow shows where the boxed object will land. On: a see-through copy of it " +
                 "stands at the landing spot in the game's Engineer blueprint look (red when it can't be placed). Off by default. Needs " +
                 "RemovedHookReplacements, which loads the box. Visuals only, for the PC's own player. Every PC."),
+            (Ideas, "PinballVelocityLead", false,
+                "Pinball Wizard: bouncing projectiles aim straight at where a target is now. On: bounces lead moving targets using the " +
+                "target's velocity (capped at 2 s ahead) at the projectile's original speed. Off by default. Every PC."),
+            (Ideas, "WranglerAimAssist", false,
+                "RC Controller: boosted drones and turrets aim strictly under your crosshair. On: when an enemy is within 8 degrees of " +
+                "your aim ray (up to 200 m, in line of sight), boosted drones track that enemy instead. Off by default. Every PC."),
         };
 
         /// <summary>The Go Faster numbers: section, key, default, description. Each is a frac in 1 + BuffFrac x frac x stacks.</summary>
@@ -183,6 +190,8 @@ namespace TinkersSatchelUnofficialPatch
             s.SpeedispenserTopUp = values["SpeedispenserTopUp"];
             s.AntiAirDeathQuotes = values["AntiAirDeathQuotes"];
             s.PackBoxGhost = values["PackBoxGhost"];
+            s.PinballVelocityLead = values["PinballVelocityLead"];
+            s.WranglerAimAssist = values["WranglerAimAssist"];
             foreach (var n in Numbers)
                 s.Fracs[n.key] = Math.Max(0f, file.Bind(n.section, n.key, n.value,
                     new ConfigDescription(n.description, new AcceptableValueRange<float>(0f, 10f))).Value);
@@ -201,6 +210,7 @@ namespace TinkersSatchelUnofficialPatch
             ("TauntVisuals", TauntVisuals), ("ChestplateMaterial", ChestplateMaterial), ("PackBoxClosedIcon", PackBoxClosedIcon), ("NewSurvivorDisplays", NewSurvivorDisplays),
             ("RecombobulatorStagePrice", RecombobulatorStagePrice), ("SpeedispenserTopUp", SpeedispenserTopUp),
             ("AntiAirDeathQuotes", AntiAirDeathQuotes), ("PackBoxGhost", PackBoxGhost),
+            ("PinballVelocityLead", PinballVelocityLead), ("WranglerAimAssist", WranglerAimAssist),
         };
 
         public string Summary() => "Settings: " + string.Join(", ", Values().Select(v => $"{v.key}={v.value}"))

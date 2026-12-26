@@ -2,6 +2,14 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## 2026-12-26: Opt-in Pinball velocity lead (#24) & RC Controller aim assist (#26) (RunPilot bot round, isolated minimal profile)
+
+Evidence level: **RunPilot bot round, isolated minimal lab profile** (game 1.5.1.1, TinkersSatchel 6.0.1, stock NavYoink; both settings off by default and turned on in the lab profile config only). Does **not** replace human playtesting or `tested-in-game` labels. All saves, registry keys, and Steam cloud files were confirmed unchanged after every run.
+
+- Offline checks (`tools\run_tests.ps1 -Only patcher`): **885 pass, 0 fail, 0 skip** (`ideas` increased from 103 to 117; `settings` and `loadpath` both pass with cached reflection and zero extra Unity assembly references).
+- **Pinball Wizard velocity lead (`#24`, `tinkers-optin-and-death`, `20261226-041243-tinkers-optin-and-death`):** startup logged `Pinball Wizard velocity lead: bouncing projectiles lead moving targets using their velocity`, `0` NREs, `0` errors; `PinballVelocityLead.Leads = 15` across 4 moving Lemurians (`Clover x20`, `TKSATPinball x5`).
+- **RC Controller aim assist (`#26`, `tinkers-wrangler-assist`, `20261226-041519-tinkers-wrangler-assist`):** **PASS (5/5).** Using `EngiBody` with a player-owned `EngiTurretBody` (`leader` set), startup logged `RC Controller aim assist: boosted drones lock onto enemies within 8 deg and 200 m of your aim`, `0` NREs, `0` errors; `WranglerAimAssist.Assists = 125`.
+
 ## 2026-12-26: Taunt ring color polish (#33, RunPilot bot round, isolated minimal profile)
 
 Evidence level: **RunPilot bot round, isolated minimal lab profile** (game 1.5.1.1, TinkersSatchel 6.0.1, stock NavYoink). Does **not** replace human playtesting or `tested-in-game` labels. All saves, registry keys, and Steam cloud files were confirmed unchanged after every run.
