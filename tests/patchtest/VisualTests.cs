@@ -94,6 +94,8 @@ namespace PatchTest
             big.UpdateAllTemporaryVisualEffects();
             Check("taunt: a marker call that throws stops the marker with one line; the game's own update still runs and nothing reaches it",
                 ran && CountLogged("Taunt visuals: the marker stopped: stand-in failure (said once)") == 1 && big.UpdateAlls == 4 && CharacterBody.Singles.Count == calls);
+            Check("taunt: ring uses warm orange-red tint with capped Cloud Remap boost (no cream/white washout)",
+                TauntVisuals.RingR == 1f && TauntVisuals.RingG <= 0.4f && TauntVisuals.RingB <= 0.08f && TauntVisuals.RingBoost <= 1.35f);
             h.UnpatchSelf();
 
             // ---------- #34 Chestplate ----------
@@ -131,6 +133,10 @@ namespace PatchTest
                     && ((Cecil.FieldReference)i.Operand).DeclaringType.Name == "PackBoxClosedIcon"));
             Check("packbox: the drawing doesn't write TinkersSatchel's closed-box field (no reflection writes), so the boxed ally's card keeps its picture",
                 !ours.GetType("TinkersSatchelUnofficialPatch.PackBoxClosedIcon").Methods.SelectMany(Body).Any(i => i.Operand is Cecil.MethodReference r && (r.Name == "SetValue" || r.Name == "Set")));
+            var recolour = Method(ours.GetType("TinkersSatchelUnofficialPatch.TauntVisuals"), "Recolour");
+            Check("taunt: Recolour keeps _RemapTex intact (no square) and caps _Boost",
+                !Body(recolour).Any(i => i.OpCode.Code == Cil.Code.Ldstr && (string)i.Operand == "_RemapTex")
+                && Body(recolour).Any(i => i.OpCode.Code == Cil.Code.Ldstr && (string)i.Operand == "_Boost"));
 
             VisualsReal();
         }
