@@ -2,6 +2,15 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## 2026-12-26: Taunt ring color polish (#33, RunPilot bot round, isolated minimal profile)
+
+Evidence level: **RunPilot bot round, isolated minimal lab profile** (game 1.5.1.1, TinkersSatchel 6.0.1, stock NavYoink). Does **not** replace human playtesting or `tested-in-game` labels. All saves, registry keys, and Steam cloud files were confirmed unchanged after every run.
+
+- Root cause: `matMercExposed` uses `Hopoo Games/FX/Cloud Remap` with `_Boost = 2` and `_RemapTex = texRampHuntress`. Replacing or clearing `_RemapTex` draws an opaque orange square (alpha at UV 0); keeping `texRampHuntress` with `_Boost = 2` washed out the tint to cream/white.
+- Fix (`TauntVisuals.cs`): kept `MercExposeEffect`'s original `_RemapTex` intact, lowered `_Boost` to `0.6f`, and set a saturated orange-red tint (`RingR = 1f, RingG = 0.12f, RingB = 0f`), leaving the War Cry buff icon at `R = 1f, G = 0.45f, B = 0.15f`.
+- Offline check: added 2 `visuals` checks in `VisualTests.cs` (`Recolour` keeps `_RemapTex` untouched and caps `_Boost`; tint constants stay saturated orange-red).
+- Live screenshot (`tinkers-v04-revived`, `20261226-035927-tinkers-v04-revived`, frame `taunt-ring-fixed`): **PASS (visual review).** Crisp curved warm orange-amber ring matching the orange-red War Cry icon, zero square artifact, zero white/cream washout, and zero blue (distinct from Merc's Expose ring).
+
 ## 2026-12-26: combined 0.3.0 Rounds 3 & 4 (RunPilot bot round, isolated minimal profile)
 
 Evidence level: **RunPilot bot round, isolated minimal lab profile** (game 1.5.1.1, TinkersSatchel 6.0.1, stock NavYoink, unified `TinkersRevived` 0.3.0 built from `main` `93871f4`). Does **not** replace a person looking at each visual/feel item in a normal game or a multiplayer session with a friend (#46). All saves, registry keys, and Steam cloud files were confirmed unchanged after every run.

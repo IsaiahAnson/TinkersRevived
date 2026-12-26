@@ -23,9 +23,11 @@ namespace TinkersSatchelUnofficialPatch
             IconKey = "RoR2/Base/WarCryOnMultiKill/texWarcryBuffIcon.tif", MarkerKey = "RoR2/Base/Merc/MercExposeEffect.prefab",
             RingMaterial = "matMercExposed", Tint = "_TintColor", MarkerName = "TauntMarkerEffect";
 
-        /// <summary>The taunt colour, orange-red #FF7326, for the icon and the ring. Kept as numbers so nothing here touches
-        /// Unity while DLLs load.</summary>
+        /// <summary>The taunt colour, orange-red #FF7326, for the icon, and a saturated non-HDR tint for the Cloud Remap
+        /// ring (keeping texRampHuntress preserves the crisp curved alpha; capping _Boost prevents cream/white washout).
+        /// Kept as numbers so nothing here touches Unity while DLLs load.</summary>
         public const float R = 1f, G = 0.45f, B = 0.15f;
+        public const float RingR = 1f, RingG = 0.12f, RingB = 0f, RingBoost = 0.6f;
 
         static object buff;
         static MethodInfo hasBuff, single;
@@ -161,7 +163,10 @@ namespace TinkersSatchelUnofficialPatch
                 {
                     if (mats[i] == null || mats[i].name != RingMaterial) continue;
                     var m = new Material(mats[i]) { name = "matTauntMarker" };
-                    m.SetColor(Tint, new Color(R, G, B, 1f));
+                    m.SetColor(Tint, new Color(RingR, RingG, RingB, 1f));
+                    // Keep MercExposeEffect's _RemapTex so its curved ring alpha stays intact (null or opaque ramps draw a square).
+                    // Lower Cloud Remap HDR boost so the orange-red tint doesn't wash out to cream/white.
+                    if (m.HasProperty("_Boost")) m.SetFloat("_Boost", RingBoost);
                     mats[i] = m;
                     changed = true;
                     tinted++;
