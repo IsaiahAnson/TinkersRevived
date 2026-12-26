@@ -12,6 +12,7 @@ namespace TinkersRevived
         public const string OriginalMimicName = "TKSATMimic";
         public const string OriginalRucksackName = "TKSATExtraEquipment";
         public const string OriginalGupRayName = "TKSATGupRay";
+        public const string OriginalItemDroneBodyName = "TKSATItemDroneBody";
 
         public static bool IsBack(IEnumerable<string> tokens, string token) =>
             tokens != null && tokens.Any(t => t != null && t == token);

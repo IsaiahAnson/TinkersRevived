@@ -17,3 +17,8 @@ key RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset
 key RoR2/Base/Common/MiscIcons/texMysteryIcon.png
 key RoR2/Base/Mystery/PickupMystery.prefab
 key RoR2/DLC1/Gup/GupExplosion.prefab
+key RoR2/Base/Drones/EquipmentDroneBody.prefab
+key RoR2/Base/Drones/EquipmentDroneMaster.prefab
+key RoR2/Base/Drones/EquipmentDroneBroken.prefab
+key RoR2/Base/Drones/iscBrokenEquipmentDrone.asset
+key RoR2/Base/Scrapper/ScrapperPickerPanel.prefab

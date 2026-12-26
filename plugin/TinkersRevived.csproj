@@ -59,5 +59,7 @@
     <Reference Include="R2API.ContentManagement"><HintPath>$(R2API)\RiskofThunder-R2API_ContentManagement\R2API.ContentManagement\R2API.ContentManagement.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="R2API.Items"><HintPath>$(R2API)\RiskofThunder-R2API_Items\R2API.Items\R2API.Items.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="R2API.Language"><HintPath>$(R2API)\RiskofThunder-R2API_Language\R2API.Language\R2API.Language.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="R2API.Prefab"><HintPath>$(R2API)\RiskofThunder-R2API_Prefab\R2API.Prefab\R2API.Prefab.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="R2API.Director"><HintPath>$(R2API)\RiskofThunder-R2API_Director\R2API.Director\R2API.Director.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
