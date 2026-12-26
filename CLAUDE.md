@@ -66,7 +66,7 @@ Every player in multiplayer needs it, at the same version. `README.md` is the pr
    `plugin/src/AssetPaths.cs` and `tools/asset-paths.txt` hold the same list; `revivetest` checks they match.
 7. **Step aside for the original.** If TinkersSatchel brings back its own version (`StepAside` tokens), ours
    stays off and logs that it did.
-8. **New content is off until turned on.** With `Enabled = false`, Mimic and Rucksack never drop and held
+8. **Revived content is on by default, with a switch.** With `Enabled = false`, Mimic and Rucksack never drop and held
    copies do nothing. The artifact is only on when the lobby turns it on.
 9. **The host decides.** Gameplay runs on the host with the host's settings. Every player needs the same
    version, because the plugin adds content the lobby checks. A change to what is registered is a version bump.

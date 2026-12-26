@@ -23,8 +23,8 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | Content | Status |
 |---|---|
 | Artifact of Reconfiguration | 0.1.0, tested in game |
-| Mostly-Tame Mimic | 0.2.0, being tested (off by default) |
-| Scavenger's Rucksack | 0.3.0, being tested (off by default) |
+| Mostly-Tame Mimic | 0.2.0, enabled by default |
+| Scavenger's Rucksack | 0.3.0, enabled by default |
 | Gup Ray | planned |
 | Item Drone | planned |
 
@@ -34,12 +34,12 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 - Gesture of the Drowned fires equipment at once, so it's used up at once.
 
 **Mostly-Tame Mimic:** a white item. Each Mimic holds a temporary copy of one random item you own, and the copies change every 15 seconds. It favors common items and never copies scrap, consumables or items that summon allies (see `Exclude`). When the Mimic goes, its copies go too.
-- Off by default. With `Enabled = false` it never drops, and Mimics you already hold do nothing.
+- Enabled by default. Set `[Mostly-Tame Mimic] Enabled = false` to turn it off: it never drops, and Mimics you already hold do nothing.
 - Turrets and minions that copy their owner's items don't get Mimics.
 - Void items count as their base tier.
 
 **Scavenger's Rucksack:** a boss item. Each Rucksack adds an equipment set: hold interact and press your equipment key to switch sets. When your active equipment runs out of charges, a moment later you switch to the next set that holds a charged equipment, in the same slot.
-- Off by default. With `Enabled = false` it never drops, and Rucksacks you already hold add no sets and don't switch.
+- Enabled by default. Set `[Scavengers Rucksack] Enabled = false` to turn it off: it never drops, and Rucksacks you already hold add no sets and don't switch.
 - It drops only from a Scavenger's backpack: each item the backpack drops has a `DropChance` chance (5%) to be a Rucksack. Chests and printers never roll it.
 - Equipment with a charge left (from Fuel Cells, say) doesn't switch. If no other set has a charged equipment, you stay where you are.
 - With the Artifact of Reconfiguration on, used-up equipment empties its set, then the Rucksack moves you to a charged one.
@@ -55,12 +55,12 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | `[Artifact of Reconfiguration] ExtraSlots` | 2 | Extra equipment slots per player |
 | `[Artifact of Reconfiguration] ExtraEquipmentSpawns` | 3 | Extra equipment barrels or shops per player per stage |
 | `[Artifact of Reconfiguration] MultishopChance` | 0.2 | Chance an extra spawn is a multishop |
-| `[Mostly-Tame Mimic] Enabled` | false | Off: Mimic never drops and Mimics already held do nothing |
+| `[Mostly-Tame Mimic] Enabled` | true | Off: Mimic never drops and Mimics already held do nothing |
 | `[Mostly-Tame Mimic] ScrambleSeconds` | 15 | Seconds between reshuffles (1 to 600) |
 | `[Mostly-Tame Mimic] Spikiness` | 0.8 | How much of each tier sits out a reshuffle: 0 keeps every item you own in the running, 1 keeps one item type per tier |
 | `[Mostly-Tame Mimic] WeightWhite`, `WeightGreen`, `WeightRed`, `WeightBoss`, `WeightLunar`, `WeightOther` | 0.8, 0.2, 0.1, 0.05, 0.05, 0 | How likely each copy is to come from that tier. 0 never picks it |
 | `[Mostly-Tame Mimic] Exclude` | see below | Internal item names Mimic never copies, comma-separated |
-| `[Scavengers Rucksack] Enabled` | false | Off: the Rucksack never drops, and Rucksacks already held add no sets and don't switch |
+| `[Scavengers Rucksack] Enabled` | true | Off: the Rucksack never drops, and Rucksacks already held add no sets and don't switch |
 | `[Scavengers Rucksack] DropChance` | 0.05 | Chance each item a Scavenger's backpack drops becomes a Rucksack (0 to 1) |
 
 The artifact itself is turned on in the lobby, like any artifact. The Rucksack's section has no apostrophe, because BepInEx doesn't allow one in a section name.
@@ -281,7 +281,7 @@ Report problems on this repo's GitHub issues page, **not to ThinkInvis**. Say yo
 
 ### Plugin log lines (`[Tinkers Revived]`)
 
-At startup: `Tinkers Revived 0.3.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = false in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = false in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`.
+At startup: `Tinkers Revived 0.3.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`.
 
 Lines that mean something is off:
 - **"not applied"** (`Extra equipment slots`, `used-up equipment`, `extra barrels`, `Scavenger's Rucksack: backpack drop not applied (<error>)`, `Scavenger's Rucksack: rummage not applied (<error>)`): the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.
