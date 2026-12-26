@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1 installed.
 
-**Status:** private test build (0.4.0). Not published anywhere.
+**Status:** 0.4.0 — tested offline and in automated lab rounds (see [TESTING.md](TESTING.md)). Live multiplayer with another player has not been tested yet.
 
 Tinkers Revived keeps the deprecated TinkersSatchel 6.0.1 working on Risk of Rain 2 1.5.x and brings back content that TinkersSatchel 6.0 removed — all in one repo and one package.
 
