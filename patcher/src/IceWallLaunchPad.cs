@@ -99,7 +99,7 @@ namespace TinkersSatchelUnofficialPatch
             static PropertyInfo footPosition, teamIndex, motorAuthority, gravity, bounds;
             static FieldInfo bodies, ownerField, airControl, fallBuff;
             static MemberInfo teamComponent, characterMotor, characterDirection, velocity, forward, motor;
-            static MethodInfo addTimedBuff, forceUnground, isServer;
+            static MethodInfo addTimedBuff, isServer;
             static readonly Dictionary<object, float> lastLaunch = new Dictionary<object, float>();
             static bool warned;
             Component controller;
