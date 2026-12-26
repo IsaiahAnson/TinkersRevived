@@ -65,6 +65,16 @@ namespace ReviveTest
             Check("built plugin has TinkersRevived.ItemDrone", drone != null);
             foreach (var m in new[] { "Register", "OnCatalogReady", "OnCharacterDeath" })
                 Check($"ItemDrone.{m} catches its own errors", drone?.Methods.FirstOrDefault(x => x.Name == m)?.Body.HasExceptionHandlers == true);
+            var shareType = drone?.NestedTypes.FirstOrDefault(t => t.Name == "ItemDroneShareController");
+            Check("ItemDroneShareController.SyncFromLedger activates isSharing and calls UpdateShare",
+                shareType?.Methods.FirstOrDefault(x => x.Name == "SyncFromLedger")?.Body.Instructions
+                    .Any(i => CalledName(i) == "set_isSharing_Safe") == true
+                && shareType?.Methods.FirstOrDefault(x => x.Name == "SyncFromLedger")?.Body.Instructions
+                    .Any(i => CalledName(i) == "UpdateShare") == true);
+            Check("ItemDrone.TrySwapModel strips AimAnimator, HurtBox, and HealthComponent from cloned visual",
+                drone?.Methods.FirstOrDefault(x => x.Name == "TrySwapModel")?.Body.Instructions
+                    .Select(i => (i.Operand as Mono.Cecil.GenericInstanceMethod)?.GenericArguments.FirstOrDefault()?.Name)
+                    .Intersect(new[] { "AimAnimator", "HurtBox", "HealthComponent" }).Count() == 3);
 
             if (!File.Exists(RoR2Dll)) { Skip("RoR2.dll not found"); return; }
             var dd = FindType(RoR2Dll, "RoR2.DroneDef");

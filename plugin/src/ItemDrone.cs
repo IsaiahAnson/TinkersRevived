@@ -188,19 +188,79 @@ namespace TinkersRevived
         {
             var src = Art.Prefab(bundlePath);
             if (src == null) return;
-            var modelSrc = FindChild(src.transform, modelName);
+            var modelSrc = FindChild(src.transform, modelName) ?? src.GetComponent<ModelLocator>()?.modelTransform;
             if (modelSrc == null) return;
             var modelLocator = clone.GetComponent<ModelLocator>();
             var targetParent = modelLocator != null && modelLocator.modelTransform != null ? modelLocator.modelTransform : null;
             if (targetParent == null) return;
             // Hide vanilla mesh renderers on the clone while keeping its animation/transform root intact.
+            // Use forceRenderingOff so EquipmentDrone's CharacterModel won't re-enable them during material updates.
+            Material fallbackMat = null;
             foreach (var r in targetParent.GetComponentsInChildren<Renderer>(true))
+            {
+                if (fallbackMat == null && r.sharedMaterial != null) fallbackMat = r.sharedMaterial;
                 r.enabled = false;
+                r.forceRenderingOff = true;
+            }
             var visual = UnityEngine.Object.Instantiate(modelSrc.gameObject, targetParent, false);
             visual.name = modelName;
+            // Apply materials recorded in TinkersSatchel's CharacterModel.baseRendererInfos before stripping CharacterModel
+            // (ItemDroneBody.prefab ships null sharedMaterials on its MeshRenderers; ItemDroneBroken holds fallback materials).
+            foreach (var cm in visual.GetComponentsInChildren<CharacterModel>(true))
+            {
+                if (cm == null || cm.baseRendererInfos == null) continue;
+                foreach (var info in cm.baseRendererInfos)
+                {
+                    if (info.renderer != null && info.defaultMaterial != null && info.renderer.sharedMaterial == null)
+                        info.renderer.sharedMaterial = info.defaultMaterial;
+                }
+            }
+            // Fall back to ItemDroneBroken's matching renderer materials or vanilla EquipmentDrone's material if still null.
+            Dictionary<string, Material> brokenMats = null;
+            foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name != "Hidden/InternalErrorShader") continue;
+                if (brokenMats == null)
+                {
+                    brokenMats = new Dictionary<string, Material>(StringComparer.Ordinal);
+                    var brokenSrc = Art.Prefab(AssetPaths.ItemDroneBroken);
+                    if (brokenSrc != null)
+                        foreach (var br in brokenSrc.GetComponentsInChildren<Renderer>(true))
+                            if (br.sharedMaterial != null && !brokenMats.ContainsKey(br.name))
+                                brokenMats[br.name] = br.sharedMaterial;
+                }
+                if (brokenMats.TryGetValue(r.name, out var bm) && bm != null) r.sharedMaterial = bm;
+                else if (fallbackMat != null) r.sharedMaterial = fallbackMat;
+            }
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
-            // Strip any TILER2/TinkersSatchel scripts so zero broken components survive on the clone.
+            // Scale to match vanilla broken Equipment Drone size (~0.65 world scale) on the pre-scaled 0.12 parent root.
+            const float targetWorldScale = 0.65f;
+            var parentScale = targetParent.lossyScale;
+            var srcScale = modelSrc.localScale;
+            visual.transform.localScale = new Vector3(
+                parentScale.x > 0.001f ? (srcScale.x * targetWorldScale) / parentScale.x : srcScale.x,
+                parentScale.y > 0.001f ? (srcScale.y * targetWorldScale) / parentScale.y : srcScale.y,
+                parentScale.z > 0.001f ? (srcScale.z * targetWorldScale) / parentScale.z : srcScale.z);
+            // Strip TILER2/TinkersSatchel scripts and any unwired gameplay/aim/hurtbox components so only visual meshes survive.
+            foreach (var c in visual.GetComponentsInChildren<AimAnimator>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in visual.GetComponentsInChildren<HurtBox>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in visual.GetComponentsInChildren<HurtBoxGroup>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in visual.GetComponentsInChildren<HealthComponent>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in visual.GetComponentsInChildren<CharacterModel>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in visual.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null) continue;
+                var tn = c.GetType().Name;
+                var ns = c.GetType().Namespace ?? "";
+                if (ns == "UnityEngine" && tn.EndsWith("Collider", StringComparison.Ordinal))
+                    UnityEngine.Object.DestroyImmediate(c);
+            }
             foreach (var mb in visual.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 if (mb == null) continue;
@@ -461,11 +521,9 @@ namespace TinkersRevived
                     else sharedSnapshot[e.Item] = e.Count;
                 }
                 synced = true;
-                foreach (var m in _shareObjects)
-                {
-                    if (m == null || m.inventory == null) continue;
-                    foreach (var kv in sharedSnapshot) m.inventory.GiveItemChanneled(kv.Key, kv.Value);
-                }
+                // Keep ItemShareController.isSharing true while items are stored; Update() returns immediately when it is false.
+                set_isSharing_Safe(sharedSnapshot.Count > 0);
+                if (sharedSnapshot.Count > 0) UpdateShare();
             }
 
             public void ClearAllSharedItems()
@@ -543,7 +601,8 @@ namespace TinkersRevived
                         add.inventory.GiveItemChanneled(kv.Key, kv.Value);
                 }
 
-                set_isSharing_Safe(_shareObjects.Count > 0);
+                // Stay active while items are stored so walking out of range and back resumes sharing.
+                set_isSharing_Safe(sharedSnapshot.Count > 0);
             }
         }
     }
