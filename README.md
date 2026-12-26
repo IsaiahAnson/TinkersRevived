@@ -4,11 +4,9 @@
 > **Takedown promise:** if ThinkInvis asks for this mod to be taken down, I will take it down.
 > **Requires [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.** None of TinkersSatchel's code, art, or files are included, and nothing on disk is modified.
 
-Keeps deprecated **TinkersSatchel 6.0.1** working on **Risk of Rain 2 1.5.x** and brings back the five removed pieces of content — built into one package with two DLLs:
-- `BepInEx\patchers\Mentalize-TinkersRevived\TinkersSatchelUnofficialPatch.dll` (in-memory compatibility patcher)
-- `BepInEx\plugins\Mentalize-TinkersRevived\TinkersRevived.dll` (revived items, drone, and artifact)
+Keeps deprecated **TinkersSatchel 6.0.1** working on **Risk of Rain 2 1.5.x** and brings back the five removed pieces of content.
 
-**Status:** `0.4.0` — verified offline and in automated RunPilot / same-PC loopback lab runs (see [TESTING.md](TESTING.md)). Live multiplayer with another player has not been tested yet.
+**Status:** `0.4.0`. Verified offline and in automated RunPilot / same-PC loopback lab runs (see [TESTING.md](TESTING.md)).
 
 ---
 
@@ -18,7 +16,7 @@ All four items/drones are **on by default** and have their own `Enabled` toggle 
 
 | Content | What it does |
 |---|---|
-| **Artifact of Reconfiguration** | Start with **3 equipment slots**; equipment is consumed on use instead of recharging (players only — drones and monsters keep theirs), and stages spawn extra equipment barrels/shops. Hold interact + press equipment to switch. Toggle in the lobby. |
+| **Artifact of Reconfiguration** | Start with **3 equipment slots**; equipment is consumed on use instead of recharging (players only; drones and monsters keep theirs), and stages spawn extra equipment barrels/shops. Hold interact + press equipment to switch. Toggle in the lobby. |
 | **Mostly-Tame Mimic** *(white item)* | Holds a temporary copy of 1 random item you own, reshuffling every **15 s** (favors commons; skips scrap, consumables, used-up items, and summons). Minions don't get Mimics. |
 | **Scavenger's Rucksack** *(boss item)* | Drops only from Scavenger backpacks (**5%** per item). Adds an equipment set and auto-switches to the next charged set when your active equipment runs out. Hold interact + press equipment to switch sets. |
 | **Gup Ray** *(void red item)* | Corrupts TinkersSatchel's **Shrink Ray**. Hitting an enemy splits it into **2 smaller copies** (`25%` HP/damage, `50%` size/speed per split; respects cooldown `5 s`, monster cap `20`, boss exclusions, and `CombatSquad` propagation with no death event / Sacrifice farm). |
@@ -84,7 +82,7 @@ Enable in `[8. Optional ideas]` inside `Mentalize.TinkersSatchelUnofficialPatch.
 
 - **Every player needs the exact same version** (the plugin registers networked content and the patcher keeps TinkersSatchel's setup identical across PCs). Host settings control gameplay.
 - **Upgrading from standalone `TinkersSatchel_Unofficial_Patch`:** remove the old `BepInEx\patchers\Mentalize-TinkersSatchel_Unofficial_Patch` folder so the patcher doesn't load twice. Your existing `Mentalize.TinkersSatchelUnofficialPatch.cfg` carries over automatically.
-- **Issues:** report bugs on this repository's [GitHub Issues](https://github.com/IsaiahAnson/TinkersRevived/issues) with your game version and `BepInEx\LogOutput.log` — **not to ThinkInvis**.
+- **Issues:** report bugs on this repository's [GitHub Issues](https://github.com/IsaiahAnson/TinkersRevived/issues) with your game version and `BepInEx\LogOutput.log`, **not to ThinkInvis**.
 
 ---
 
