@@ -48,7 +48,7 @@ Every player in multiplayer needs it, at the same version. `README.md` is the pr
 
 1. **None of TinkersSatchel's code or files.** Nothing of it is copied in or shipped, and its files on disk
    are never changed. Plugin art is borrowed from its loaded bundle at runtime; patcher code names its
-   members as strings. This keeps the GPL-3.0 notice in `README.md` true.
+   members as strings. This keeps the TinkersSatchel non-redistribution notice in `README.md` true.
 2. **Only our own config files are written** (`Mentalize.TinkersRevived.cfg` and
    `Mentalize.TinkersSatchelUnofficialPatch.cfg`). No network requests. TinkersSatchel's own items are turned
    on in TinkersSatchel's config, never by our DLLs.

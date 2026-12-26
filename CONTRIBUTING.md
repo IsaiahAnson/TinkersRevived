@@ -1,6 +1,6 @@
 # Contributing to Tinkers Revived
 
-Tinkers Revived (both the plugin and its TinkersSatchel compatibility patcher) is a one-person project by Isaiah Anson (Mentalize). Contributions are welcome under the rules below. The project is licensed under GPL-3.0 (see [LICENSE](LICENSE)).
+Tinkers Revived (both the plugin and its TinkersSatchel compatibility patcher) is a one-person project by Isaiah Anson (Mentalize). Contributions are welcome under the rules below. All rights are reserved; download and play are permitted under [LICENSE](LICENSE).
 
 - **Bug reports** are welcome as issues. Say your game version, TinkersSatchel version, and Tinkers Revived version, and attach `BepInEx/LogOutput.log`. Report problems here, not to ThinkInvis.
 - **Code or text from anyone else:** ask in an issue first. I only take it after we agree in writing (an issue or PR comment is enough).

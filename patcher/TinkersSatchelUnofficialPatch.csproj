@@ -11,8 +11,7 @@
     <Description>Preloader patcher component of Tinkers Revived: lets TinkersSatchel 6.0.1 finish loading and fixes its hooks on Risk of Rain 2 1.5.x. Contains none of TinkersSatchel's code or files.</Description>
     <Authors>Isaiah Anson (Mentalize)</Authors>
     <Company>Isaiah Anson (Mentalize)</Company>
-    <Copyright>Copyright (c) 2026 Isaiah Anson (Mentalize). GPL-3.0 License.</Copyright>
-    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 Isaiah Anson (Mentalize). All Rights Reserved.</Copyright>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
     <!-- Keep local folder paths out of the DLL and PDB. -->
