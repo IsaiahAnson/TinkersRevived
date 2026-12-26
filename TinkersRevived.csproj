@@ -7,7 +7,7 @@
     <RootNamespace>TinkersRevived</RootNamespace>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Description>Brings back content TinkersSatchel 6.0 removed, as a separate plugin. Contains none of TinkersSatchel's code or files.</Description>
     <Authors>Isaiah Anson (Mentalize)</Authors>
     <Company>Isaiah Anson (Mentalize)</Company>

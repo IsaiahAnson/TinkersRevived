@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Scavenger's Rucksack is back, off by default: turn it on with `[Scavengers Rucksack] Enabled`. It's a boss item, and each one adds an equipment set (hold interact and press your equipment key to switch sets).
+- When your active equipment runs out of charges, you switch to the next set with a charged equipment a moment later. Equipment with a charge left doesn't switch, and with no other charged set you stay put.
+- It drops only from a Scavenger's backpack: each item the backpack drops can become a Rucksack. Chests and printers never roll it.
+- New settings: `Enabled` (false) and `DropChance` (0.05, the chance per backpack item).
+- The section name has no apostrophe, because BepInEx doesn't allow one in a section name.
+- When it's off, Rucksacks never drop, and Rucksacks already held add no sets and don't switch.
+- If TinkersSatchel brings back its own Rucksack, this one switches itself off.
+
 ## 0.2.0
 
 - Mostly-Tame Mimic is back, off by default: turn it on with `[Mostly-Tame Mimic] Enabled`. Each Mimic holds a temporary copy of a random item you own. The copies change every 15 seconds and favor common items.

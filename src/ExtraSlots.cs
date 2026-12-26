@@ -69,10 +69,19 @@ namespace TinkersRevived
         public static int AddTotal(int vanilla, Inventory inventory) => Rules.AddSlots(vanilla, Count(inventory, total: true));
         public static int AddEffective(int vanilla, Inventory inventory) => Rules.AddSlots(vanilla, Count(inventory, total: false));
 
+        // Our hidden counter (the artifact's slots) plus Scavenger's Rucksacks while the Rucksack is on.
         static int Count(Inventory inventory, bool total)
         {
-            if (inventory == null || Def == null || Def.itemIndex == ItemIndex.None) return 0;
-            return total ? inventory.GetItemCountTotal(Def) : inventory.GetItemCountEffective(Def);
+            if (inventory == null) return 0;
+            int counter = CountOf(inventory, Def, total);
+            int rucksacks = CountOf(inventory, RucksackItem.Def, total);
+            return RucksackRules.ExtraSets(counter, rucksacks, RucksackItem.IsOn);
+        }
+
+        static int CountOf(Inventory inventory, ItemDef def, bool total)
+        {
+            if (def == null || def.itemIndex == ItemIndex.None) return 0;
+            return total ? inventory.GetItemCountTotal(def) : inventory.GetItemCountEffective(def);
         }
 
         // Server only. Always refreshes, so the slot count follows at once.

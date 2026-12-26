@@ -9,7 +9,7 @@ Live rounds: solo on the `Revived Test` profile first, then one multiplayer roun
 Both scripts refuse to run while the game is open or from inside the Claude desktop package, so start them with `Invoke-CimMethod Win32_Process Create`. Each logs to `dist\install.log` and ends with `RESULT ok` or `RESULT failed: <why>`. `-DryRun` checks and lists without changing anything.
 
 - `tools\make_test_profile.ps1`: copies the Default profile to `Revived Test`. `-Refresh` mirrors Default's plugins, patchers, config and `mods.yml` into an existing `Revived Test`, keeping Tinkers Revived's folder and config.
-- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "<section>"]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. `-Enable` sets `Enabled = true` in the named config section, such as `"Mostly-Tame Mimic"`. It refuses Default unless `-AllowDefault` is passed.
+- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "<section>"]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. `-Enable` sets `Enabled = true` in the named config section, such as `"Mostly-Tame Mimic"`. `-Set "<Section>:<Key>=<Value>"` sets any value the same way, such as `"Scavengers Rucksack:DropChance=1"`; for two entries start it with `-Command "& '<script>' -Set 'a','b'"`, since `-File` passes them as one. A section or key with `= tab \ " ' [ ]` (BepInEx refuses them) stops it before any change. It refuses Default unless `-AllowDefault` is passed.
 
 ## Round 1: 0.1.0, solo on Revived Test
 
@@ -37,3 +37,9 @@ Both scripts refuse to run while the game is open or from inside the Claude desk
   - Engineer turrets pass. Two turrets were out for 3.5 minutes while Mentalize held 6 Mimics, and only the player's copier logged `now copies` lines.
   - Drifter's Hoard can't be reached in normal play. The game's 1.5.1 code has the Hoard as a Drifter special with no name or description, and it isn't in the loadout. The Drone Upgrade Station takes one item per offer and lists only items you really hold, so copies can't become real items there. No GameGuards fix needed.
   - Still open: the Mimic-off run, the printer check, the white chest drop.
+
+## Round 3: 0.3.0, solo on Revived Test
+
+- Checklist: #16. Build: PR #15 (dc67124), offline checks 397 pass, 0 fail, 0 skip.
+- 2026-12-07, 4:07 PM: with the game closed, 0.3.0 installed with `-DebugLog -Enable "Scavengers Rucksack" -Set "Scavengers Rucksack:DropChance=1"`, `RESULT ok`. DLL and docs hashes match. The config now has `[Scavengers Rucksack] Enabled = true` and `DropChance = 1`, and `[Mostly-Tame Mimic] Enabled = true` stays from round 2. Old copy backed up to `dist\backups\2026-12-07_16-07-08`. Default not touched.
+- After the drop check, `DropChance` goes back to 0.05 the same way.
