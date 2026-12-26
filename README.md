@@ -1,10 +1,28 @@
-# Tinkers Revived
+<p align="center">
+  <img src="icon.png" alt="Tinkers Revived icon: a terracotta tinkerer satchel with a golden wrench and spark" width="160" height="160" />
+</p>
+
+<h1 align="center">Tinkers Revived</h1>
+
+<p align="center">
+  <strong>Keeps deprecated TinkersSatchel 6.0.1 working on Risk of Rain 2 1.5.x and brings back its five removed pieces of content.</strong>
+</p>
+
+<p align="center">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/Version-0.4.0-7c3aed?style=flat-square" />
+  <img alt="Game: Risk of Rain 2 1.5.x" src="https://img.shields.io/badge/Game-Risk%20of%20Rain%202%201.5.x-0891b2?style=flat-square" />
+  <img alt="Requires: TinkersSatchel 6.0.1" src="https://img.shields.io/badge/Requires-TinkersSatchel%206.0.1-1e3a5f?style=flat-square" />
+  <a href="LICENSE"><img alt="License: All Rights Reserved" src="https://img.shields.io/badge/License-All%20Rights%20Reserved-d97706?style=flat-square" /></a>
+  <br />
+  <img alt="Framework: BepInEx 5" src="https://img.shields.io/badge/Framework-BepInEx%205-0f766e?style=flat-square" />
+  <img alt="Harmony 2" src="https://img.shields.io/badge/Harmony-2-b45309?style=flat-square" />
+  <img alt="C# netstandard2.1" src="https://img.shields.io/badge/C%23-netstandard2.1-%23512BD4.svg?style=flat-square&logo=dotnet&logoColor=white" />
+  <img alt="Offline checks: 1350 passing" src="https://img.shields.io/badge/Offline%20Checks-1350%20Passing-15803d?style=flat-square" />
+</p>
 
 > **Unofficial.** Not made by, affiliated with, or endorsed by ThinkInvis. All credit for TinkersSatchel goes to them.
 > **Takedown promise:** if ThinkInvis asks for this mod to be taken down, I will take it down.
 > **Requires [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1.** None of TinkersSatchel's code, art, or files are included, and nothing on disk is modified.
-
-Keeps deprecated **TinkersSatchel 6.0.1** working on **Risk of Rain 2 1.5.x** and brings back the five removed pieces of content.
 
 **Status:** `0.4.0`. Verified offline and in automated RunPilot / same-PC loopback lab runs (see [TESTING.md](TESTING.md)).
 
