@@ -61,19 +61,30 @@ namespace ReviveTest
 
             var gup = System.IO.File.Exists(ShippedDll) ? Read(ShippedDll).MainModule.GetType("TinkersRevived.GupRayItem") : null;
             Check("built plugin has TinkersRevived.GupRayItem", gup != null);
-            foreach (var h in new[] { "OnCatalogReady", "OnRuleBook", "OnServerDamageDealt", "AddContagiousRelationship", "ApplySplitStatCuts" })
+            foreach (var h in new[] { "OnCatalogReady", "OnRuleBook", "OnServerDamageDealt", "OnBodyStartGlobal", "AddContagiousRelationship", "ApplySplitStatCuts" })
                 Check($"GupRayItem.{h} catches its own errors", gup?.Methods.FirstOrDefault(m => m.Name == h)?.Body.HasExceptionHandlers == true);
+            Check("GupRayItem reapplies copy health in CharacterBody.onBodyStartGlobal",
+                gup?.Methods.FirstOrDefault(m => m.Name == "Hook")?.Body.Instructions
+                    .Any(i => i.Operand is Cecil.MemberReference mr && mr.Name == "add_onBodyStartGlobal") == true);
             Check("GupRayItem never calls TrueKill", gup?.Methods.Where(m => m.HasBody)
                 .SelectMany(m => m.Body.Instructions).All(i => CalledName(i) != "TrueKill") == true);
+            Check("GupRayItem detaches copies via MinionOwnership.SetOwner before destroying original",
+                gup?.Methods.FirstOrDefault(m => m.Name == "OnServerDamageDealt")?.Body.Instructions
+                    .Any(i => CalledName(i) == "SetOwner") == true);
+            Check("GupRayItem clamps health after RecalculateStats via CaptureHealthBeforeRecalc prefix",
+                gup?.Methods.Any(m => m.Name == "CaptureHealthBeforeRecalc") == true
+                && gup?.Methods.FirstOrDefault(m => m.Name == "ApplySplitStatCuts")?.Body.Instructions
+                    .Any(i => CalledName(i) == "set_Networkhealth") == true);
 
             if (!System.IO.File.Exists(RoR2Dll)) { Skip("RoR2.dll not found"); return; }
             var bs = FindType(RoR2Dll, "RoR2.BodySplitter");
-            Check("BodySplitter has Perform, count, moneyMultiplier, masterSummon, and CopyItemFilter",
+            Check("BodySplitter has Perform, count, moneyMultiplier, masterSummon, spawnedBodyVelocity, and CopyItemFilter",
                 bs?.Methods.Any(m => m.Name == "Perform") == true
                 && bs.Methods.Any(m => m.Name == "CopyItemFilter")
                 && bs.Properties.Any(p => p.Name == "count")
                 && bs.Fields.Any(f => f.Name == "moneyMultiplier")
-                && bs.Fields.Any(f => f.Name == "masterSummon"));
+                && bs.Fields.Any(f => f.Name == "masterSummon")
+                && bs.Fields.Any(f => f.Name == "spawnedBodyVelocity"));
             var cif = bs?.Methods.FirstOrDefault(m => m.Name == "CopyItemFilter");
             Check("BodySplitter.CopyItemFilter checks ItemTier.NoTier (5)",
                 cif?.Body.Instructions.Any(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Ldc_I4_5) == true);
@@ -84,16 +95,18 @@ namespace ReviveTest
                 && cs.Methods.Any(m => m.Name == "AddMember") == true);
 
             var ic = FindType(RoR2Dll, "RoR2.ItemCatalog");
-            Check("ItemCatalog.SetItemRelationships(ItemRelationshipProvider[]) exists",
-                ic?.Methods.Any(m => m.Name == "SetItemRelationships" && m.Parameters.Count == 1
-                    && m.Parameters[0].ParameterType.FullName == "RoR2.ItemRelationshipProvider[]") == true);
+            var setRel = ic?.Methods.FirstOrDefault(m => m.Name == "SetItemRelationships" && m.Parameters.Count == 1
+                && m.Parameters[0].ParameterType.FullName == "RoR2.ItemRelationshipProvider[]");
+            Check("ItemCatalog.SetItemRelationships(ItemRelationshipProvider[] newProviders) exists",
+                setRel != null && setRel.Parameters[0].Name == "newProviders");
             Check("GlobalEventManager.onServerDamageDealt exists",
                 FindType(RoR2Dll, "RoR2.GlobalEventManager")?.Events.Any(e => e.Name == "onServerDamageDealt") == true);
             Check("CharacterMaster.DestroyBody and onStartGlobal exist",
                 FindType(RoR2Dll, "RoR2.CharacterMaster")?.Methods.Any(m => m.Name == "DestroyBody") == true
                 && FindType(RoR2Dll, "RoR2.CharacterMaster")?.Events.Any(e => e.Name == "onStartGlobal") == true);
-            Check("CharacterBody.RecalculateStats exists",
-                FindType(RoR2Dll, "RoR2.CharacterBody")?.Methods.Any(m => m.Name == "RecalculateStats" && !m.HasParameters) == true);
+            Check("CharacterBody.RecalculateStats and onBodyStartGlobal exist",
+                FindType(RoR2Dll, "RoR2.CharacterBody")?.Methods.Any(m => m.Name == "RecalculateStats" && !m.HasParameters) == true
+                && FindType(RoR2Dll, "RoR2.CharacterBody")?.Events.Any(e => e.Name == "onBodyStartGlobal") == true);
             Check("DLC1Content.ItemRelationshipTypes.ContagiousItem exists",
                 FindType(RoR2Dll, "RoR2.DLC1Content")?.NestedTypes.FirstOrDefault(t => t.Name == "ItemRelationshipTypes")
                     ?.Fields.Any(f => f.Name == "ContagiousItem") == true);

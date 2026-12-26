@@ -30,9 +30,12 @@ namespace TinkersRevived
         static GameObject splitEffect;
         static readonly Dictionary<GameObject, float> lastSplitByAttacker = new Dictionary<GameObject, float>();
         static Action<CharacterBody, float> setMaxHealth, setDamage, setAttackSpeed, setMoveSpeed;
+        static AccessTools.FieldRef<BodySplitter, Dictionary<CharacterBody, Vector3>> splitterSpawned;
 
         sealed class ScaleBox { public Vector3 BaseScale; }
+        sealed class FractionBox { public float Fraction; }
         static readonly ConditionalWeakTable<CharacterBody, ScaleBox> baseScales = new ConditionalWeakTable<CharacterBody, ScaleBox>();
+        static readonly ConditionalWeakTable<CharacterBody, FractionBox> pendingCopyHealth = new ConditionalWeakTable<CharacterBody, FractionBox>();
 
         public static bool IsOn =>
             TinkersRevivedPlugin.Cfg.GupRayEnabled && !steppedAside && Def != null && Def.itemIndex != ItemIndex.None
@@ -86,12 +89,14 @@ namespace TinkersRevived
             ItemCatalog.availability.CallWhenAvailable(OnCatalogReady);
             Run.onServerRunSetRuleBookGlobal += OnRuleBook;
             Run.onRunDestroyGlobal += _ => lastSplitByAttacker.Clear();
+            CharacterBody.onBodyStartGlobal += OnBodyStartGlobal;
             GlobalEventManager.onServerDamageDealt += OnServerDamageDealt;
 
             try
             {
                 var setRel = AccessTools.Method(typeof(ItemCatalog), "SetItemRelationships", new[] { typeof(ItemRelationshipProvider[]) })
                     ?? throw new MissingMethodException("ItemCatalog", "SetItemRelationships");
+                splitterSpawned = AccessTools.FieldRefAccess<BodySplitter, Dictionary<CharacterBody, Vector3>>("spawnedBodyVelocity");
                 harmony.Patch(setRel, prefix: new HarmonyMethod(typeof(GupRayItem), nameof(AddContagiousRelationship)));
                 TinkersRevivedPlugin.Log.LogInfo("Gup Ray: Shrink Ray corruption hook applied");
             }
@@ -108,7 +113,9 @@ namespace TinkersRevived
                 setMoveSpeed = AccessTools.MethodDelegate<Action<CharacterBody, float>>(AccessTools.PropertySetter(typeof(CharacterBody), nameof(CharacterBody.moveSpeed)));
                 var recalc = AccessTools.Method(typeof(CharacterBody), nameof(CharacterBody.RecalculateStats), Type.EmptyTypes)
                     ?? throw new MissingMethodException("CharacterBody", "RecalculateStats");
-                harmony.Patch(recalc, postfix: new HarmonyMethod(typeof(GupRayItem), nameof(ApplySplitStatCuts)));
+                harmony.Patch(recalc,
+                    prefix: new HarmonyMethod(typeof(GupRayItem), nameof(CaptureHealthBeforeRecalc)),
+                    postfix: new HarmonyMethod(typeof(GupRayItem), nameof(ApplySplitStatCuts)));
                 TinkersRevivedPlugin.Log.LogInfo("Gup Ray: stat cuts applied");
             }
             catch (Exception e)
@@ -118,7 +125,8 @@ namespace TinkersRevived
         }
 
         // Links TKSATShrinkRay -> TKREVGupRay as a Void corruption when both are available and Gup Ray is enabled.
-        static void AddContagiousRelationship(ref ItemRelationshipProvider[] providers)
+        // Parameter must be named "newProviders" to match RoR2.ItemCatalog.SetItemRelationships.
+        static void AddContagiousRelationship(ref ItemRelationshipProvider[] newProviders)
         {
             try
             {
@@ -133,9 +141,9 @@ namespace TinkersRevived
                 var provider = ScriptableObject.CreateInstance<ItemRelationshipProvider>();
                 provider.relationshipType = DLC1Content.ItemRelationshipTypes.ContagiousItem;
                 provider.relationships = new[] { new ItemDef.Pair { itemDef1 = shrinkDef, itemDef2 = Def } };
-                var list = providers != null ? new List<ItemRelationshipProvider>(providers) : new List<ItemRelationshipProvider>();
+                var list = newProviders != null ? new List<ItemRelationshipProvider>(newProviders) : new List<ItemRelationshipProvider>();
                 list.Add(provider);
-                providers = list.ToArray();
+                newProviders = list.ToArray();
                 TinkersRevivedPlugin.Log.LogInfo("Gup Ray: corrupts Shrink Ray");
             }
             catch (Exception e) { ReportOnce(ref reportedRelationError, "corruption link", e); }
@@ -205,28 +213,28 @@ namespace TinkersRevived
                 victimInv.GiveItemPermanent(CounterDef.itemIndex, 1);
                 PlaySplitEffect(victimBody.corePosition);
 
-                var spawned = new List<CharacterMaster>();
-                void OnSpawn(CharacterMaster m) { if (m != null && m != victimMaster) spawned.Add(m); }
+                var splitter = new BodySplitter
+                {
+                    body = victimBody,
+                    count = 2,
+                    splinterInitialVelocityLocal = new Vector3(0f, 20f, 10f),
+                    minSpawnCircleRadius = 3f,
+                    moneyMultiplier = 0.5f,
+                };
+                splitter.masterSummon.masterPrefab = masterPrefab;
+                splitter.masterSummon.ignoreTeamMemberLimit = true;
+                splitter.masterSummon.teamIndexOverride = victimMaster.teamIndex;
+                splitter.Perform();
 
-                CharacterMaster.onStartGlobal += OnSpawn;
-                try
+                // BodySplitter records each spawned copy synchronously in spawnedBodyVelocity (CharacterMaster.onStartGlobal
+                // runs later on Unity's Start frame, so it would still be empty here).
+                var spawned = new List<CharacterMaster>();
+                var map = splitterSpawned != null ? splitterSpawned(splitter) : null;
+                if (map != null)
                 {
-                    var splitter = new BodySplitter
-                    {
-                        body = victimBody,
-                        count = 2,
-                        splinterInitialVelocityLocal = new Vector3(0f, 20f, 10f),
-                        minSpawnCircleRadius = 3f,
-                        moneyMultiplier = 0.5f,
-                    };
-                    splitter.masterSummon.masterPrefab = masterPrefab;
-                    splitter.masterSummon.ignoreTeamMemberLimit = true;
-                    splitter.masterSummon.teamIndexOverride = victimMaster.teamIndex;
-                    splitter.Perform();
-                }
-                finally
-                {
-                    CharacterMaster.onStartGlobal -= OnSpawn;
+                    foreach (var cb in map.Keys)
+                        if (cb != null && cb.master != null && cb.master != victimMaster)
+                            spawned.Add(cb.master);
                 }
 
                 int copiesInAllSquads = 0;
@@ -252,11 +260,17 @@ namespace TinkersRevived
 
                 foreach (var copy in spawned)
                 {
+                    // Detach from the soon-to-be-destroyed original master (preserve any higher-level owner).
+                    if (copy.minionOwnership != null && copy.minionOwnership.ownerMaster == victimMaster)
+                        copy.minionOwnership.SetOwner(victimMaster.minionOwnership != null ? victimMaster.minionOwnership.ownerMaster : null);
                     var cb = copy.GetBody();
                     if (cb == null) continue;
                     cb.RecalculateStats();
                     if (cb.healthComponent != null)
                         cb.healthComponent.Networkhealth = GupRayRules.CopyHealth(origFraction, cb.maxHealth);
+                    // CharacterBody.Start() overwrites Networkhealth with maxHealth on the next frame, before firing onBodyStartGlobal.
+                    pendingCopyHealth.Remove(cb);
+                    pendingCopyHealth.Add(cb, new FractionBox { Fraction = origFraction });
                 }
 
                 if (TinkersRevivedPlugin.Cfg.DebugLog)
@@ -269,8 +283,32 @@ namespace TinkersRevived
             catch (Exception e) { ReportRuntimeOnce(ref reportedSplitError, "split", e); }
         }
 
+        // Runs after CharacterBody.Start() finishes resetting Networkhealth = maxHealth so split copies keep the original's HP fraction.
+        static void OnBodyStartGlobal(CharacterBody body)
+        {
+            try
+            {
+                if (!NetworkServer.active || body == null || body.healthComponent == null) return;
+                if (!pendingCopyHealth.TryGetValue(body, out var box)) return;
+                pendingCopyHealth.Remove(body);
+                body.healthComponent.Networkhealth = GupRayRules.CopyHealth(box.Fraction, body.maxHealth);
+            }
+            catch (Exception e) { ReportRuntimeOnce(ref reportedSplitError, "copy health", e); }
+        }
+
+        // Captures health before RecalculateStats so we can undo RoR2's automatic Heal(newMax - oldMax) when a split
+        // enemy's cut maxHealth is temporarily restored to full baseMaxHealth inside RecalculateStats.
+        static void CaptureHealthBeforeRecalc(CharacterBody __instance, out float __state)
+        {
+            __state = -1f;
+            if (!NetworkServer.active || __instance == null || __instance.healthComponent == null || CounterDef == null || CounterDef.itemIndex == ItemIndex.None) return;
+            var inv = __instance.inventory;
+            if (inv != null && inv.GetItemCountEffective(CounterDef) > 0)
+                __state = __instance.healthComponent.health;
+        }
+
         // Every PC: runs after CharacterBody.RecalculateStats so game updates can't overwrite the stat or scale cuts.
-        static void ApplySplitStatCuts(CharacterBody __instance)
+        static void ApplySplitStatCuts(CharacterBody __instance, float __state)
         {
             try
             {
@@ -285,6 +323,12 @@ namespace TinkersRevived
                     setDamage(__instance, __instance.damage * hd);
                     setAttackSpeed(__instance, __instance.attackSpeed * ss);
                     setMoveSpeed(__instance, __instance.moveSpeed * ss);
+                    if (NetworkServer.active && __instance.healthComponent != null)
+                    {
+                        float cap = __state >= 0f ? Math.Min(__state, __instance.maxHealth) : __instance.maxHealth;
+                        if (__instance.healthComponent.health > cap)
+                            __instance.healthComponent.Networkhealth = cap;
+                    }
                 }
 
                 var modelTransform = __instance.modelLocator != null ? __instance.modelLocator.modelTransform : null;
