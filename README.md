@@ -6,7 +6,7 @@
 >
 > **None of TinkersSatchel is in here.** No code, art or files from it. You still need the original [TinkersSatchel](https://thunderstore.io/c/riskofrain2/p/ThinkInvis/TinkersSatchel/) 6.0.1 installed.
 
-**Status:** private test build (0.3.0). Not published anywhere.
+**Status:** private test build (0.4.0). Not published anywhere.
 
 Tinkers Revived keeps the deprecated TinkersSatchel 6.0.1 working on Risk of Rain 2 1.5.x and brings back content that TinkersSatchel 6.0 removed — all in one repo and one package.
 
@@ -25,7 +25,7 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | Artifact of Reconfiguration | 0.1.0, tested in game |
 | Mostly-Tame Mimic | 0.2.0, enabled by default |
 | Scavenger's Rucksack | 0.3.0, enabled by default |
-| Gup Ray | planned |
+| Gup Ray | 0.4.0, enabled by default |
 | Item Drone | planned |
 
 **Artifact of Reconfiguration:** start with 3 equipment slots. Equipment is used up instead of recharging, and equipment barrels are more common. Hold interact and press your equipment key to switch slots.
@@ -45,6 +45,11 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 - With the Artifact of Reconfiguration on, used-up equipment empties its set, then the Rucksack moves you to a charged one.
 - Losing a Rucksack removes a set, the same as losing the game's Functional Coupler.
 
+**Gup Ray:** a void red item that corrupts TinkersSatchel's Shrink Ray. Hitting an enemy splits it into 2 smaller, weaker copies (`25%` health and damage, `50%` size and speed per split stack), up to your Gup Ray stack count per enemy lineage.
+- Enabled by default. Set `[Gup Ray] Enabled = false` to turn it off: it never drops, doesn't corrupt Shrink Ray, and held copies do nothing.
+- Respects a per-attacker `SplitCooldown` (`5 s`) and stops splitting once the monster team hits `SplitLimit` (`20`). Bosses `Brother`, `VoidRaidCrab`, and `ScavLunar` are excluded.
+- Propagates teleporter boss-group (`CombatSquad`) membership to both copies before quietly removing the original (no death event, so Artifact of Sacrifice cannot farm splits).
+
 ### Plugin settings
 
 `BepInEx\config\Mentalize.TinkersRevived.cfg`:
@@ -62,6 +67,9 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | `[Mostly-Tame Mimic] Exclude` | see below | Internal item names Mimic never copies, comma-separated |
 | `[Scavengers Rucksack] Enabled` | true | Off: the Rucksack never drops, and Rucksacks already held add no sets and don't switch |
 | `[Scavengers Rucksack] DropChance` | 0.05 | Chance each item a Scavenger's backpack drops becomes a Rucksack (0 to 1) |
+| `[Gup Ray] Enabled` | true | Off: Gup Ray never drops, doesn't corrupt Shrink Ray, and held Gup Rays do nothing |
+| `[Gup Ray] SplitCooldown` | 5 | Seconds before the same attacker can trigger another Gup Ray split (0.5 to 60) |
+| `[Gup Ray] SplitLimit` | 20 | Stop splitting once the monster team has at least this many living members (2 to 100) |
 
 The artifact itself is turned on in the lobby, like any artifact. The Rucksack's section has no apostrophe, because BepInEx doesn't allow one in a section name.
 
@@ -281,7 +289,7 @@ Report problems on this repo's GitHub issues page, **not to ThinkInvis**. Say yo
 
 ### Plugin log lines (`[Tinkers Revived]`)
 
-At startup: `Tinkers Revived 0.3.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`.
+At startup: `Tinkers Revived 0.4.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`, `Gup Ray: registered (Enabled = true in this PC's config; the host's setting decides)`, `Gup Ray: Shrink Ray corruption hook applied`, `Gup Ray: stat cuts applied`.
 
 Lines that mean something is off:
 - **"not applied"** (`Extra equipment slots`, `used-up equipment`, `extra barrels`, `Scavenger's Rucksack: backpack drop not applied (<error>)`, `Scavenger's Rucksack: rummage not applied (<error>)`): the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.

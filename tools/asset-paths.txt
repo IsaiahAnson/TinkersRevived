@@ -16,3 +16,4 @@ key RoR2/Base/EquipmentBarrel/iscEquipmentBarrel.asset
 key RoR2/Base/TripleShopEquipment/iscTripleShopEquipment.asset
 key RoR2/Base/Common/MiscIcons/texMysteryIcon.png
 key RoR2/Base/Mystery/PickupMystery.prefab
+key RoR2/DLC1/Gup/GupExplosion.prefab

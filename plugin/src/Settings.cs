@@ -9,6 +9,7 @@ namespace TinkersRevived
         const string Artifact = "Artifact of Reconfiguration";
         const string Mimic = "Mostly-Tame Mimic";
         const string Rucksack = "Scavengers Rucksack"; // BepInEx refuses an apostrophe in a section name
+        const string GupRay = "Gup Ray";
 
         ConfigEntry<bool> debugLog;
         ConfigEntry<int> extraSlots, extraEquipmentSpawns;
@@ -18,6 +19,9 @@ namespace TinkersRevived
         ConfigEntry<string> mimicExclude;
         ConfigEntry<bool> rucksackEnabled;
         ConfigEntry<float> rucksackDropChance;
+        ConfigEntry<bool> gupRayEnabled;
+        ConfigEntry<float> gupRaySplitCooldown;
+        ConfigEntry<int> gupRaySplitLimit;
 
         public bool DebugLog => debugLog.Value;
         public int ExtraSlots => extraSlots.Value;
@@ -30,6 +34,9 @@ namespace TinkersRevived
         public string MimicExclude => mimicExclude.Value;
         public bool RucksackEnabled => rucksackEnabled.Value;
         public float RucksackDropChance => rucksackDropChance.Value;
+        public bool GupRayEnabled => gupRayEnabled.Value;
+        public float GupRaySplitCooldown => gupRaySplitCooldown.Value;
+        public int GupRaySplitLimit => gupRaySplitLimit.Value;
 
         public static Settings Bind(ConfigFile file)
         {
@@ -68,6 +75,15 @@ namespace TinkersRevived
             s.rucksackDropChance = file.Bind(Rucksack, "DropChance", 0.05f, new ConfigDescription(
                 "Chance that each item a Scavenger's backpack drops becomes a Scavenger's Rucksack. 0.05 = 5%. Host setting.",
                 new AcceptableValueRange<float>(0f, 1f)));
+
+            s.gupRayEnabled = file.Bind(GupRay, "Enabled", true,
+                "Off: Gup Ray never drops, doesn't corrupt Shrink Ray, and held Gup Rays do nothing. Host setting.");
+            s.gupRaySplitCooldown = file.Bind(GupRay, "SplitCooldown", 5f, new ConfigDescription(
+                "Seconds before the same attacker can trigger another Gup Ray split. Host setting.",
+                new AcceptableValueRange<float>(0.5f, 60f)));
+            s.gupRaySplitLimit = file.Bind(GupRay, "SplitLimit", 20, new ConfigDescription(
+                "Stop splitting once the monster team has at least this many living members. Host setting.",
+                new AcceptableValueRange<int>(2, 100)));
             return s;
         }
 
