@@ -2,6 +2,55 @@
 
 One section per run, newest first. In-game runs are numbered rounds, matching the `round-N` issue labels. Each run lists the build, the game version, the profile, what the log showed and what was seen in game. Issues link back here.
 
+## 2026-12-26: combined 0.3.0 Rounds 3 & 4 (RunPilot bot round, isolated minimal profile)
+
+Evidence level: **RunPilot bot round, isolated minimal lab profile** (game 1.5.1.1, TinkersSatchel 6.0.1, stock NavYoink, unified `TinkersRevived` 0.3.0 built from `main` `93871f4`). Does **not** replace a person looking at each visual/feel item in a normal game or a multiplayer session with a friend (#46). All saves, registry keys, and Steam cloud files were confirmed unchanged after every run.
+
+### Round 3 checks (defaults on)
+
+- **Mechanics (`tinkers-r3-mechanics`, `20261226-021433-tinkers-r3-mechanics`, 16 PASS / 3 FAIL / 1 SKIP / 3 LOOK):**
+  - Startup lines passed with 0 `not applied`, `threw and was skipped`, `stopped:`, or `left as it was` lines (including Unstable Bomb on `MapZone.TryZoneStart`, `Defib heal sources: 4 heal source(s)`, `Claw purchase event:`, `Broken drone effects:`, `Nautilus exact self-hit:`, `Pinball Wizard on Phase Round:`, `Taunt visuals:`, `Chestplate material:`, `Cardboard Box icon:`).
+  - Lemurian's Claw (#25): `claw-errors = 0`, chest opened cleanly (`Raised=1` in scenario logs).
+  - Nautilus Protocol (#26) on Gunner Drone: `nautilus-exact = 1`, `nautilus-fallbacks = 0` (drone dropped to ~53% HP and stayed alive).
+  - Failures in this run were scenario-setup only: Commando started with Phase Blast instead of Phase Round (retried in `verify-rest`), and `VendingMachine` landed too close to a chest to interact (retried in `defib-bulwark`).
+- **Pinball Phase Round & visual captures (`tinkers-r3-verify-rest`, `20261226-021718-tinkers-r3-verify-rest`, 6 PASS / 1 FAIL / 1 SKIP / 3 LOOK):**
+  - Pinball Wizard on Phase Round (#27, `CommandoBodyFireFMJ`): `pinball-armed = 3`, `pinball-chains = 3`, 0 errors.
+  - Only failure was the same `VendingMachine` interaction setup (retried in `defib-bulwark`).
+- **Defibrillator Remote Caffeinator (#24, `tinkers-r3-defib-bulwark`, `20261226-022204-tinkers-r3-defib-bulwark`, 7 PASS / 1 FAIL / 1 SKIP / 2 LOOK):**
+  - `defib-errors = 0`, soda source pushed cleanly (`Pushed=1, Errors=0` in scenario logs). Other 3 Defib heal sources (Drone command nova, minion heal, Nameless bar) were not triggered live and remain covered by `patchtest` only.
+  - Only failure was interaction targeting on `BulwarkDroneBroken` (clean shots taken in `visual-clean`).
+- **Nautilus Protocol on Engineer turret (#26, `tinkers-r3-engi-nautilus`, `20261226-021946-tinkers-r3-engi-nautilus`, 7 PASS / 1 FAIL):**
+  - With `Crowbar 3` + `NearbyDamageBonus 3` copied onto the turret: `engi-nautilus-exact = 1`, `engi-nautilus-fallbacks = 0`, `EngiTurretBody` `hpFrac` stayed at `0.531–0.562` across 6 samples (alive).
+  - Single FAIL row was only a once-per-process `FirstRunStart` log check run inside a shared game process (verified present in that shared game's `LogOutput.log`).
+- **Go-Faster REX launch (#23, `tinkers-r3-rex`, `20261226-021857-tinkers-r3-rex`, PASS 5/5):** 0 errors, air `DIRECTIVE: Disperse` launched cleanly with 1 `TKSATGoFaster` stack (speed/height roughly doubled in run data vs 0 stacks).
+- **Go-Faster Huntress Blink (#42) & newer survivors (#29):**
+  - `tinkers-r3-railgunner` (`20261226-022337`): **PASS 5/5**.
+  - `tinkers-r3-huntress` (`20261226-021936`, 4/6), `seeker` (`20261226-021915`, 5/7), `voidfiend` (`20261226-022348`, 5/6), `chef` (`20261226-022403`, 5/6), `falseson` (`20261226-022414`, 5/6), `operator` (`20261226-022604`, 5/6): all behavior checks passed with 0 errors; each missed only a once-per-process `FirstRunStart` log line when run as a later run inside a shared game process (verified present in each shared game's `LogOutput.log`).
+  - `tinkers-r3-drifter` (`20261226-022549`, 5/6): 0 errors; `calls.watch` reported `FlatLeapRepossess` was too short to instrument reliably (inlined).
+- **Visual eye review (all `LOOK` frames inspected):**
+  - Seeker item displays (#31): **PASS.** Settled shots show items mounted cleanly with no stray geometry or colored boxes (fine-tuning across the 9 first placements can continue if anything clips in normal play).
+  - Broken Bulwark Drone (#28): **PASS.** Smoke/sparks sit on the drone; the slight up/right puff in the top-down frame is normal rising smoke from the damage point, with no stray floating emitter elsewhere on the map.
+  - Repaired Bulwark Drone with Spare Drone Parts (#32): **PASS.** `Col. Droneman` minigun turret is visibly attached on the drone.
+  - Chestplate (#34): **PASS.** Pickup toast and top-bar icon are clean with no harsh glare.
+  - Cardboard Box closed icon (#34): **PASS.** Crisp brown closed box centered cleanly on the golden equipment slot background.
+  - Cardboard Box blueprint preview (#35): **PASS.** Translucent blue chest ghost sits clearly under the yellow placement arrow.
+  - Huntress Blink (#42): **PASS.** Go-Faster stripes show cleanly on the `Shift` icon with no generic speed buff icon.
+  - Anti-Air death quotes (#40): **PASS.** Grounded death kept the standard quote (`Your internal organs have failed.`); airborne death showed `You should have stayed on the ground.` on the defeat screen.
+  - **Taunt ring (#33, follow-up for post-0.3.0):** War Cry buff icon clearly reads **orange-red**, while the ring around Commando renders **white/cream** (no blue, washed out — still distinct from Expose's blue ring). Left unchanged for 0.3.0 rather than guessing shader properties without an in-game material dump; inspect `matMercExposed` properties before tuning.
+
+### Round 4 checks (opt-in ideas enabled in lab profile only)
+
+- **Recombobulator stage price (#36), Cardboard Box blueprint (#35), Headset no-inventory (#47) (`tinkers-r4-recomb-box-headset`, `20261226-023413-tinkers-r4-recomb-box-headset`, PASS 7/8 + 1 LOOK):**
+  - All three startup lines passed (`Recombobulator stage price:`, `Cardboard Box preview:`, `Headset no inventory:`), 0 errors.
+  - Blueprint ghost captured for human review (`LOOK`).
+- **Speedispenser top-up (#38, `tinkers-r4-speedispenser`, `20261226-024253-tinkers-r4-speedispenser`, PASS 7/7):**
+  - `TKSATEngiSpeedispenserBuff` stayed present/refreshed across all 8 samples; `speed-topups = 1`, 0 errors.
+- **Ice Wall launch pad (#30, `tinkers-r4-icewall`, `20261226-024316-tinkers-r4-icewall`, 4 PASS / 1 FAIL / 1 LOOK):**
+  - 0 errors, Artificer launched cleanly off Ice Wall pillars. Single FAIL row was only the once-per-process `FirstRunStart` log check inside the shared game process (verified present in that shared game's `LogOutput.log`).
+- **Anti-Air death quotes (#40, `tinkers-r4-quotes`):**
+  - Grounded run (`20261226-024129`, PASS 5/6 + 1 LOOK): kept standard death quote.
+  - Airborne MageBody run (`20261226-024852`, PASS 6/7 + 1 LOOK): `aa-swaps = 1`, 0 errors; defeat-screen frame captured for human review (`LOOK`).
+
 ## Round 3 (planned): unfinished item parts, Go Faster and missing visuals, 0.2.5
 
 Not run yet. Default profile, hosting, CompatShield off, after `dist\install.log` shows `RESULT ok` for 0.2.5 or later (0.2.5 holds 0.2.3 and 0.2.4, so one round covers all three; steps 9 to 12 are new in 0.2.4, steps 13 to 17 in 0.2.5). 0.2.6 runs the same steps: its four ideas are off by default and have their own round 4. 0.2.7 changes steps 6 and 7: Nautilus Protocol and Phase Round now work, by default, as the item's text and the author's note say. Steps 18 and 19 are new in 0.2.8.

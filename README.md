@@ -261,6 +261,8 @@ Tested: offline checks only; not tested in game yet.
 
 **Every player needs it, at the same version.** The plugin adds content (so the lobby checks it) and the patcher makes TinkersSatchel's items load the same way on every PC. The host runs the gameplay, and the host's settings decide how it plays; a player's own copy of a host-only setting doesn't matter when they join someone else's game.
 
+**Note:** 0.3.0 hasn't been tested in live multiplayer with another player yet (only in a same-PC loopback 2-player lab; see [TESTING.md](TESTING.md)).
+
 ## Install
 
 Needs TinkersSatchel 6.0.1 and the R2API modules listed in `manifest.json`. A mod manager installs both folders from a release zip:
