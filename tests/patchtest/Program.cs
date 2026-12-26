@@ -726,16 +726,16 @@ namespace PatchTest
                 Check("settings: the file has the eight numbered sections", text.Contains("[1. Loading]") && text.Contains("[2. Item text and config]") && text.Contains("[3. Missing targets]")
                     && text.Contains("[4. Removed hooks]") && text.Contains("[5. Unfinished item parts]") && text.Contains("[6. Go Faster]") && text.Contains("[7. Missing visuals]")
                     && text.Contains("[8. Optional ideas]"));
-                Check("settings: the four optional ideas are in their own section, off by default",
-                    Settings.All.Where(e => e.section == Settings.Ideas).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "RecombobulatorStagePrice=False", "SpeedispenserTopUp=False", "AntiAirDeathQuotes=False", "PackBoxGhost=False" }));
+                Check("settings: the optional ideas are in their own section, off by default",
+                    Settings.All.Where(e => e.section == Settings.Ideas).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "RecombobulatorStagePrice=False", "SpeedispenserTopUp=False", "AntiAirDeathQuotes=False", "PackBoxGhost=False", "PinballVelocityLead=False", "WranglerAimAssist=False" }));
                 Check("settings: the four visuals are in their own section, on by default",
                     Settings.All.Where(e => e.section == Settings.Visuals).Select(e => e.key + "=" + e.value).SequenceEqual(new[] { "TauntVisuals=True", "ChestplateMaterial=True", "PackBoxClosedIcon=True", "NewSurvivorDisplays=True" }));
                 Check("settings: every setting is written with its default", Settings.All.All(e => text.Contains(e.key + " = " + (e.value ? "true" : "false"))));
                 Check("settings: the summary lists the same settings as the file", Settings.All.Select(e => e.key).SequenceEqual(s.Values().Select(v => v.key)));
                 Check("settings: each description says who needs it", Settings.All.All(e => e.description.Contains("Every PC") || e.description.IndexOf("host", StringComparison.OrdinalIgnoreCase) >= 0));
-                Check("settings: only HeadsetNoInventory, the Ice Wall launch pad and the four optional ideas are off by default",
+                Check("settings: only HeadsetNoInventory, the Ice Wall launch pad and the optional ideas are off by default",
                     Settings.All.Where(e => !e.value).Select(e => e.key).SequenceEqual(new[] { "HeadsetNoInventory", "GoFasterIceWallLaunchPad",
-                        "RecombobulatorStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost" }));
+                        "RecombobulatorStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost", "PinballVelocityLead", "WranglerAimAssist" }));
                 string Num(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 Check("settings: every Go Faster number is written with its default, in the Go Faster section, after the switches",
                     Settings.Numbers.All(n => n.section == Settings.GoFaster && text.Contains(n.key + " = " + Num(n.value)))
@@ -820,9 +820,9 @@ namespace PatchTest
                 var deferred = new HashSet<Cecil.MethodDefinition>();
                 var hits = UnityReach(m, pre.Methods.Where(x => x.Name == "Finish" || x.Name == "OnAssemblyLoad" || x.Name == "Apply"), reached, deferred);
                 string Owner(Cecil.MethodDefinition d) { var t = d.DeclaringType; while (t.DeclaringType != null) t = t.DeclaringType; return t.Name; }
-                Check("loadpath: the fifteen run-start changes each hand one step to FirstRunStart.Then (the Anti-Air quotes two: their text and their patch), and nothing else does",
+                Check("loadpath: the run-start changes each hand one step to FirstRunStart.Then (the Anti-Air quotes two: their text and their patch), and nothing else does",
                     deferred.Select(Owner).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "AntiAirDeathQuotes", "AntiAirDeathQuotes", "BrokenDroneEffects", "ChestplateMaterial",
-                        "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad", "NautilusExactSelfHit", "PackBoxClosedIcon", "PackBoxGhost", "PinballPhaseRound", "RerollStagePrice", "SpeedispenserTopUp", "TauntVisuals" }));
+                        "ClawPurchaseEvent", "DefibHealSources", "GoFasterBoosts", "GoFasterRexLaunch", "IceWallLaunchPad", "NautilusExactSelfHit", "PackBoxClosedIcon", "PackBoxGhost", "PinballPhaseRound", "PinballVelocityLead", "RerollStagePrice", "SpeedispenserTopUp", "TauntVisuals", "WranglerAimAssist" }));
                 var later = UnityReach(m, deferred, new HashSet<Cecil.MethodDefinition>());
                 Check("loadpath: the broken drone effects' Unity work is in that run-start step (so the deferral is what keeps it off the load path)",
                     later.Any(x => x.StartsWith("BrokenDroneEffects.Build:") && x.Contains("AddComponent")));
@@ -839,7 +839,7 @@ namespace PatchTest
                     && Calls(awake).Any(c => c.Name == "Instantiate") && Calls(awake).Any(c => c.Name == "get_scene") && Calls(awake).Any(c => c.Name == "IsValid"));
                 Check("loadpath: the walk reaches every change's Apply", new[] { "OutdatedHookGuard", "ItemSetupIsolation", "AutoConfigUpdate", "TauntStaleTarget",
                     "IcarusMissingMaster", "HeadsetNoInventory", "HandlerLookup", "ItemRebuild", "CompatShieldState", "GoFasterRexLaunch", "DefibHealSources", "ClawPurchaseEvent", "BrokenDroneEffects", "NautilusExactSelfHit", "PinballPhaseRound", "ItemDisplays", "GoFasterBoosts", "IceWallLaunchPad", "TauntVisuals", "ChestplateMaterial", "PackBoxClosedIcon",
-                    "RerollStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply")))
+                    "RerollStagePrice", "SpeedispenserTopUp", "AntiAirDeathQuotes", "PackBoxGhost", "PinballVelocityLead", "WranglerAimAssist" }.All(n => reached.Any(r => r.DeclaringType.Name == n && r.Name == (n == "CompatShieldState" ? "Read" : "Apply")))
                     && reached.Any(r => r.DeclaringType.Name == "AntiAirDeathQuotes" && r.Name == "Text"));
                 foreach (var hit in hits) Console.WriteLine("      unity on the load path: " + hit);
                 Check("loadpath: nothing reachable from loading touches a Unity member", hits.Count == 0);
@@ -861,7 +861,8 @@ namespace PatchTest
                         || r.DeclaringType.Name == "PackBoxClosedIcon") && r.Name != "Apply" && r.Name != ".cctor"));
                 Check("loadpath: the optional ideas' patch steps, hooks, game text and the preview's Unity work aren't on the load path",
                     !reached.Any(r => r.DeclaringType.Name == "GameText" || (r.DeclaringType.Name == "RerollStagePrice" || r.DeclaringType.Name == "SpeedispenserTopUp"
-                        || r.DeclaringType.Name == "AntiAirDeathQuotes" || r.DeclaringType.Name == "PackBoxGhost" || r.DeclaringType.Name == "Preview")
+                        || r.DeclaringType.Name == "AntiAirDeathQuotes" || r.DeclaringType.Name == "PackBoxGhost" || r.DeclaringType.Name == "Preview"
+                        || r.DeclaringType.Name == "PinballVelocityLead" || r.DeclaringType.Name == "WranglerAimAssist")
                         && r.Name != "Apply" && r.Name != "Text" && r.Name != ".cctor"));
                 Check("loadpath: the preview's asset step (the blueprint's blob light) is in its run-start step; its per-frame copy runs from its hook",
                     later.Any(x => x.StartsWith("PackBoxGhost.BlobLight:") && x.Contains("get_transform")));
