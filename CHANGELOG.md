@@ -7,6 +7,11 @@
 - Item Drone is back (#5), enabled by default (turn it off with `[Item Drone] Enabled = false`): clones Equipment Drone with a scrapper-style item picker (`up to 5 white, 3 green, or 1 other allowed permanent item`), shares fed items within `60 m` via a safe `ItemShareController` subclass, registers `canScrap = false` and `canCombine = false` for Alloyed Collective safety, persists across stages, and returns fed items to the player on death.
 - New settings: `[Item Drone] Enabled` (true), `ShareRange` (60), `ShareCheckFrequency` (1), `ShareWithMinions` (false), `ReturnItemsOnDeath` (true).
 - Adds `R2API.Prefab` and `R2API.Director` hard dependencies.
+- **Taunt ring color fix (`#33`):** keeps `MercExposeEffect`'s original `_RemapTex` (`texRampHuntress`), lowers `_Boost` to `0.6`, and applies a saturated orange-red tint (`RingR=1, RingG=0.12, RingB=0`) so the ring reads orange-amber instead of cream/white with zero square artifact.
+- **New opt-in ideas (off by default in `[8. Optional ideas]`):**
+  - `PinballVelocityLead` (`#24`): Pinball Wizard bouncing projectiles lead moving targets using their velocity (capped at `2 s` ahead, original speed preserved).
+  - `WranglerAimAssist` (`#26`): RC Controller snaps boosted drones and turrets onto living enemies within `8°` and `200 m` of your aim ray with clear world line of sight.
+- **Note:** 0.4.0 hasn't been tested in live multiplayer with another player yet (see [TESTING.md](TESTING.md)).
 - Version bumped to `0.4.0` because new registered content changes the multiplayer compatibility check.
 
 ## 0.3.0

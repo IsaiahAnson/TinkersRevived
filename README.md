@@ -205,13 +205,15 @@ Looked at, nothing changed: Spare Drone Parts on the Bulwark Drone. TinkersSatch
 Tested: offline checks only; not tested in game yet.
 
 **Optional ideas** (all off by default)
-Four ideas TinkersSatchel's author noted in its code but didn't build. Found by reading TinkersSatchel 6.0.1; not seen in game. Each changes how something plays or looks, so each is off until you turn it on in section `8. Optional ideas` (with the game closed). Each is set up at the first run start.
+Six ideas TinkersSatchel's author noted in its code but didn't build. Each changes how something plays or looks, so each is off until you turn it on in section `8. Optional ideas` (with the game closed). Each is set up at the first run start.
 - **Quantum Recombobulator's price.** A reroll prices the new interactable at the run's difficulty at that moment, so late in a stage it costs more than the stage's own chests. What this changes, when on: a rerolled interactable gets the price the rest of the stage has (the difficulty when the stage began), and a rerolled multishop's terminals do too. Only what the Recombobulator rerolled is repriced. Who needs it: the host, where prices are set and synced. Turn it on: `RecombobulatorStagePrice = true`.
 - **Engineer's Speedispenser top-up.** While you have its 15 s speed boost, the dispenser won't give another. What this changes, when on: using it while the boost is on starts the boost over at 15 s and costs only the part of a charge you used up, (15 - seconds left) / 15 of a charge, at least 0.1. The prompt says "Top up speed boost". Without the boost it works as before: a whole charge for a new boost. Who needs it: the host works out the cost and gives the boost; each PC's own setting decides whether its player sees the prompt. Turn it on: `SpeedispenserTopUp = true`.
 - **Artifact of Suppression death quotes.** With this artifact on, players in the air take more damage, but a death in the air gets one of the game's ordinary quotes. What this changes, when on: with the artifact on, a player who dies in the air gets one of three quotes of its own, in chat and on the game-over screen. The game's special quotes (a fall, the void, Shaped Glass, a missed parry, an attacker with its own quote) stay. Who needs it: the host picks the quote; the three lines are added to the game's text on every PC with this patch, whatever its setting, so each PC can show the host's pick. Turn it on: `AntiAirDeathQuotes = true`.
 - **Cardboard Box preview.** While placing what the box holds, only a floating arrow shows where it will land. What this changes, when on: a see-through copy of it (and of anything packed with it, like a multishop's terminals) stands at the landing spot in the game's Engineer blueprint look, red when it can't be placed. The arrow stays, and nothing about the placing changes. Who needs it: every PC, each for its own player; nothing is sent. It is shown through the Cardboard Box replacement above, so it needs `RemovedHookReplacements` and turns itself off (with a log line) without it. Turn it on: `PackBoxGhost = true`.
+- **Pinball Wizard velocity-leading curveballs.** Bouncing projectiles aim straight at where their target is now every physics tick. What this changes, when on: bounces predict where a moving target will be using its current velocity (`CharacterMotor.velocity` or `Rigidbody.velocity`), capped at `2 s` ahead while keeping the projectile's original speed unchanged. Falls back to straight-line pursuit when the target is still or unreachable. Who needs it: every PC (each PC updates the projectile toward the target synced by the host). Turn it on: `PinballVelocityLead = true`.
+- **RC Controller aim assist.** Boosted drones and turrets aim strictly at the point under your crosshair, so slight drift misses moving targets. What this changes, when on: when a living enemy is within `8°` of your aim ray (up to `200 m`, with clear world line of sight), boosted drones track that enemy's core position instead. Uses a zero-allocation `TeamComponent` scan. Who needs it: every PC. Turn it on: `WranglerAimAssist = true`.
 
-Tested: offline checks only; not tested in game yet.
+Tested: offline checks and RunPilot bot rounds (isolated minimal lab profile); not yet played in a normal game.
 
 ### Patcher settings
 
@@ -248,6 +250,8 @@ Tested: offline checks only; not tested in game yet.
 | `SpeedispenserTopUp` | false | Engineer's Speedispenser tops its speed boost back up to 15 s for the used part of a charge (at least 0.1). The host's setting for the cost; each PC's for its own prompt. |
 | `AntiAirDeathQuotes` | false | With Artifact of Suppression on, a player who dies in the air gets one of three quotes of its own. The host picks; every PC with this patch can show it. |
 | `PackBoxGhost` | false | While placing with Cardboard Box, a blueprint copy of what it holds stands at the landing spot. Needs `RemovedHookReplacements`. Every PC. |
+| `PinballVelocityLead` | false | Pinball Wizard bounces lead moving targets using their velocity (capped at 2 s ahead, original speed unchanged). Every PC. |
+| `WranglerAimAssist` | false | RC Controller snaps boosted drones/turrets to enemies within 8° and 200 m of your aim with clear line of sight. Every PC. |
 
 ### What it doesn't do
 
@@ -280,7 +284,7 @@ Tested: offline checks only; not tested in game yet.
 
 **Every player needs it, at the same version.** The plugin adds content (so the lobby checks it) and the patcher makes TinkersSatchel's items load the same way on every PC. The host runs the gameplay, and the host's settings decide how it plays; a player's own copy of a host-only setting doesn't matter when they join someone else's game.
 
-**Note:** 0.3.0 hasn't been tested in live multiplayer with another player yet (only in a same-PC loopback 2-player lab; see [TESTING.md](TESTING.md)).
+**Note:** 0.4.0 hasn't been tested in live multiplayer with another player yet (0.3.0 was exercised in a same-PC loopback 2-player lab; see [TESTING.md](TESTING.md)).
 
 ## Install
 
@@ -300,7 +304,7 @@ Report problems on this repo's GitHub issues page, **not to ThinkInvis**. Say yo
 
 ### Plugin log lines (`[Tinkers Revived]`)
 
-At startup: `Tinkers Revived 0.4.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`, `Gup Ray: registered (Enabled = true in this PC's config; the host's setting decides)`, `Gup Ray: Shrink Ray corruption hook applied`, `Gup Ray: stat cuts applied`.
+At startup: `Tinkers Revived 0.4.0 loaded`, `Art: TinkersSatchel bundle found`, `Extra equipment slots: applied`, `Artifact of Reconfiguration: registered (the lobby's artifact toggle turns it on)`, `Mostly-Tame Mimic: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: registered (Enabled = true in this PC's config; the host's setting decides)`, `Scavenger's Rucksack: backpack drop applied`, `Scavenger's Rucksack: rummage applied`, `Gup Ray: registered (Enabled = true in this PC's config; the host's setting decides)`, `Gup Ray: Shrink Ray corruption hook applied`, `Gup Ray: stat cuts applied`, `Item Drone: registered (Enabled = true in this PC's config; the host's setting decides)`.
 
 Lines that mean something is off:
 - **"not applied"** (`Extra equipment slots`, `used-up equipment`, `extra barrels`, `Scavenger's Rucksack: backpack drop not applied (<error>)`, `Scavenger's Rucksack: rummage not applied (<error>)`): the game or TinkersSatchel isn't the version this plugin expects, and it left that part alone.
@@ -331,7 +335,7 @@ When it works, you'll see:
 - `Go Faster: Huntress's Blink and Phase Blink count as handled ...` and `Go Faster survivor boosts: ... now get their own boost; 16 skill defs count as handled`, at the first run start
 - `Ice Wall launch pad: ...`, at the first run start, only with `GoFasterIceWallLaunchPad = true`
 - `Taunt visuals: the Taunt debuff shows the War Cry face in the taunt colour, and each taunted enemy gets a ring in that colour`, `Chestplate material: ...` and `Cardboard Box icon: the closed-box icon in the equipment slot is drawn over the game's equipment background`, at the first run start
-- `Recombobulator stage price: ...`, `Speedispenser top-up: ...`, `Anti-Air death quotes: ...` and `Cardboard Box preview: ...`, at the first run start, each only with its setting on
+- `Recombobulator stage price: ...`, `Speedispenser top-up: ...`, `Anti-Air death quotes: ...`, `Cardboard Box preview: ...`, `Pinball Wizard velocity lead: ...` and `RC Controller aim assist: ...`, at the first run start, each only with its setting on
 
 A line with "not applied" means your TinkersSatchel or game isn't the version this patcher expects, and it left that part alone.
 
