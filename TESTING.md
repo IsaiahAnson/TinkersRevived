@@ -1,15 +1,31 @@
 # Testing log
 
-Offline checks: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_tests.ps1`.
+Offline checks (both plugin and preloader patcher): `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_tests.ps1` (pass `-Only plugin` or `-Only patcher` to run one side, `-Detailed` for every line).
 
-Live rounds: solo on the `Revived Test` profile first, then one multiplayer round with a friend when a batch goes to Default. Each round has a checklist issue; results are logged here.
+Live rounds: solo on the `Revived Test` profile first, then one multiplayer round with a friend when a batch goes to Default. Each round has a checklist issue; plugin rounds are logged here, and the preloader patcher's historical test logs (`0.1.0`–`0.2.8`) and pending live checklists (Rounds 3 and 4) live in [docs/PATCHER_TESTING.md](docs/PATCHER_TESTING.md).
 
 ## Test profile and install
 
-Both scripts refuse to run while the game is open or from inside the Claude desktop package, so start them with `Invoke-CimMethod Win32_Process Create`. Each logs to `dist\install.log` and ends with `RESULT ok` or `RESULT failed: <why>`. `-DryRun` checks and lists without changing anything.
+The install scripts refuse to run while the game is open or from inside the Claude desktop package, so start them with `Invoke-CimMethod Win32_Process Create`. Each logs to `dist\install.log` and ends with `RESULT ok` or `RESULT failed: <why>`. `-DryRun` checks and lists without changing anything.
 
-- `tools\make_test_profile.ps1`: copies the Default profile to `Revived Test`. `-Refresh` mirrors Default's plugins, patchers, config and `mods.yml` into an existing `Revived Test`, keeping Tinkers Revived's folder and config.
-- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "<section>"]`: waits for the game to close, then copies the built DLL, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`. `-DebugLog` turns on `DebugLog` in that profile's config. `-Enable` sets `Enabled = true` in the named config section, such as `"Mostly-Tame Mimic"`. `-Set "<Section>:<Key>=<Value>"` sets any value the same way, such as `"Scavengers Rucksack:DropChance=1"`; for two entries start it with `-Command "& '<script>' -Set 'a','b'"`, since `-File` passes them as one. A section or key with `= tab \ " ' [ ]` (BepInEx refuses them) stops it before any change. It refuses Default unless `-AllowDefault` is passed.
+- `tools\make_test_profile.ps1`: copies the Default profile to `Revived Test`. `-Refresh` mirrors Default's plugins, patchers, config and `mods.yml` into an existing `Revived Test`, keeping Tinkers Revived's folders (`plugins\Mentalize-TinkersRevived`, `patchers\Mentalize-TinkersRevived`) and both config files (`Mentalize.TinkersRevived.cfg`, `Mentalize.TinkersSatchelUnofficialPatch.cfg`).
+- `tools\install_on_close.ps1 -ProfileName "Revived Test" [-DebugLog] [-Enable "<section>"] [-Set "<Section>:<Key>=<Value>"] [-RemoveOldPatcher] [-RemovePluginFolder "A,B"]`: waits for the game to close, then copies `TinkersSatchelUnofficialPatch.dll` to `BepInEx\patchers\Mentalize-TinkersRevived` and `TinkersRevived.dll`, `manifest.json`, `README.md` and `CHANGELOG.md` to `BepInEx\plugins\Mentalize-TinkersRevived`.
+  - `-DebugLog` turns on `DebugLog` in `Mentalize.TinkersRevived.cfg`.
+  - `-Enable` sets `Enabled = true` in the named config section, such as `"Mostly-Tame Mimic"`.
+  - `-Set "<Section>:<Key>=<Value>"` sets any value the same way, such as `"Scavengers Rucksack:DropChance=1"`; for two entries start it with `-Command "& '<script>' -Set 'a','b'"`, since `-File` passes them as one. A section or key with `= tab \ " ' [ ]` (BepInEx refuses them) stops it before any change.
+  - `-RemoveOldPatcher` backs up and removes the legacy standalone `Mentalize-TinkersSatchel_Unofficial_Patch` folders so the patcher DLL cannot load twice.
+  - Refuses `Default` unless `-AllowDefault` is passed.
+- `tools\set_items_on_close.ps1`: toggles `Enabled = true|false` for TinkersSatchel's own items in `com.ThinkInvisible.TinkersSatchel.cfg` after the game closes, with a backup first.
+
+## 2026-12-25: combined repo offline checks (0.3.0, plugin + patcher)
+
+- Branch: `combine-unofficial-patch` (combines `main`, PR #15 Scavenger's Rucksack 0.3.0, and `TinkersSatchelUnofficialPatch` 0.2.8).
+- Clean solution build (`dotnet build TinkersRevived.sln -c Release --no-incremental`): 0 errors across `plugin\TinkersRevived.csproj`, `patcher\TinkersSatchelUnofficialPatch.csproj`, `tests\revivetest\revivetest.csproj`, and `tests\patchtest\patchtest.csproj`.
+- `tools\run_tests.ps1`: **1255 pass, 0 fail, 11 skip**.
+  - Plugin (`revivetest` + `assets`): 386 pass, 0 fail, 11 skip (the 11 `assets` bundle checks skipped only because `UnityPy` is not installed in the Python environment; all 4 catalog key checks passed).
+  - Patcher (`patchtest`, all 19 modes): 869 pass, 0 fail, 0 skip.
+- `tools\install_on_close.ps1 -ProfileName "Revived Test" -RemoveOldPatcher -DryRun`: `RESULT dry run ok`; without `-RemoveOldPatcher`, safely refused because of the legacy standalone patcher DLL in `Revived Test`.
+- Live testing for the combined build is still open: Round 3 for Scavenger's Rucksack (#16) and the patcher's planned Rounds 3 and 4 (see [docs/PATCHER_TESTING.md](docs/PATCHER_TESTING.md)).
 
 ## Round 1: 0.1.0, solo on Revived Test
 

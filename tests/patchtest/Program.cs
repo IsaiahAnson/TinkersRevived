@@ -812,7 +812,7 @@ namespace PatchTest
         static void LoadPath()
         {
             var shipped = Environment.GetEnvironmentVariable("PATCHTEST_SHIPPED") ?? Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                @"..\..\..\..\..\bin\Release\netstandard2.1\TinkersSatchelUnofficialPatch.dll"));
+                @"..\..\..\..\..\patcher\bin\Release\netstandard2.1\TinkersSatchelUnofficialPatch.dll"));
             Real("loadpath: the shipped netstandard2.1 build", File.Exists(shipped) ? shipped : null, m =>
             {
                 var pre = m.GetType("TinkersSatchelUnofficialPatch.Preloader");

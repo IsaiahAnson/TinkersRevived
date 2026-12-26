@@ -7,8 +7,8 @@
     <RootNamespace>TinkersSatchelUnofficialPatch</RootNamespace>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.2.8</Version>
-    <Description>Unofficial patch that lets TinkersSatchel 6.0.1 finish loading on Risk of Rain 2 1.5.x. Contains none of TinkersSatchel's code or files.</Description>
+    <Version>0.3.0</Version>
+    <Description>Preloader patcher component of Tinkers Revived: lets TinkersSatchel 6.0.1 finish loading and fixes its hooks on Risk of Rain 2 1.5.x. Contains none of TinkersSatchel's code or files.</Description>
     <Authors>Isaiah Anson (Mentalize)</Authors>
     <Company>Isaiah Anson (Mentalize)</Company>
     <Copyright>Copyright (c) 2026 Isaiah Anson (Mentalize). GPL-3.0 License.</Copyright>
@@ -39,12 +39,6 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Reference Include="netstandard"><HintPath>$(RoR2Managed)\netstandard.dll</HintPath><Private>false</Private></Reference>
-  </ItemGroup>
-
-  <!-- The test harness (its own project) and the scripts live under this folder: keep them out of this build. -->
-  <ItemGroup>
-    <Compile Remove="tests\**;tools\**;dist\**" />
-    <None Remove="tests\**;tools\**;dist\**" />
   </ItemGroup>
 
   <ItemGroup>

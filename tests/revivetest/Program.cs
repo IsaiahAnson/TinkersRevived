@@ -91,7 +91,7 @@ namespace ReviveTest
 
         static string Plugins => Path.Combine(profile, "plugins");
         static string RoR2Dll => Path.Combine(managed, "RoR2.dll");
-        static string ShippedDll => Path.Combine(root, @"bin\Release\netstandard2.1\TinkersRevived.dll");
+        static string ShippedDll => Path.Combine(root, @"plugin\bin\Release\netstandard2.1\TinkersRevived.dll");
         static string R2ApiDll(string module) => Path.Combine(Plugins, "RiskofThunder-R2API_" + module, "R2API." + module, "R2API." + module + ".dll");
 
         static string TinkersDll()

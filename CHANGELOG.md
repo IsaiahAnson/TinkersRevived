@@ -2,6 +2,12 @@
 
 ## 0.3.0
 
+### Combined repository and preloader patcher
+- Merged `TinkersSatchelUnofficialPatch` (through `0.2.8`) into `TinkersRevived` as a single repo and package, with full git history preserved under `patcher/` and `tests/patchtest/`. See [docs/PATCHER_CHANGELOG.md](docs/PATCHER_CHANGELOG.md) for the complete `0.1.0`–`0.2.8` patcher history.
+- Unified solution (`TinkersRevived.sln`), offline test runner (`tools/run_tests.ps1`), and profile installer (`tools/install_on_close.ps1`, now installing both `TinkersSatchelUnofficialPatch.dll` to `BepInEx\patchers\Mentalize-TinkersRevived` and `TinkersRevived.dll` to `BepInEx\plugins\Mentalize-TinkersRevived`, with `-RemoveOldPatcher` to clean up legacy standalone installs).
+- Includes all patcher features through `0.2.8`: outdated-hook skipping, item setup isolation, handler lookup, item text refresh, config update fix, removed-hook replacements (Golden Gear, Wrangler with x1.4 recharge boost, Pack Box, Go Faster, Mug, Timelost Rum including melee copies, Unstable Bomb), missing-target guards (Taunt, Icarus, optional Headset), unfinished item parts (REX Go-Faster launch, Defibrillator heal sources, Lemurian's Claw global purchase event, broken Bulwark Drone smoke/sparks, Nautilus Protocol exact 50% self-hit, Pinball Wizard on Commando Phase Round), Go-Faster Stripes on Huntress + 7 newer survivors + optional Artificer Ice Wall launch pad, missing visuals (Taunt icon & ring, matte Chestplate, Cardboard Box closed icon, 31 Seeker item displays), and 4 opt-in ideas (Recombobulator stage price, Speedispenser top-up, Suppression death quotes, Cardboard Box preview).
+
+### Revived content (plugin)
 - Scavenger's Rucksack is back, off by default: turn it on with `[Scavengers Rucksack] Enabled`. It's a boss item, and each one adds an equipment set (hold interact and press your equipment key to switch sets).
 - When your active equipment runs out of charges, you switch to the next set with a charged equipment a moment later. Equipment with a charge left doesn't switch, and with no other charged set you stay put.
 - It drops only from a Scavenger's backpack: each item the backpack drops can become a Rucksack. Chests and printers never roll it.

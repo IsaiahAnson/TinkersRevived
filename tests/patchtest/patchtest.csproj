@@ -16,7 +16,7 @@
     <RoR2Managed Condition="'$(RoR2Managed)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2\Risk of Rain 2_Data\Managed</RoR2Managed>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="TinkersSatchelUnofficialPatch"><HintPath>$(MSBuildThisFileDirectory)..\..\bin\Release\net472\TinkersSatchelUnofficialPatch.dll</HintPath></Reference>
+    <Reference Include="TinkersSatchelUnofficialPatch"><HintPath>$(MSBuildThisFileDirectory)..\..\patcher\bin\Release\net472\TinkersSatchelUnofficialPatch.dll</HintPath></Reference>
     <Reference Include="BepInEx"><HintPath>$(RoR2Profile)\BepInEx\core\BepInEx.dll</HintPath></Reference>
     <Reference Include="0Harmony"><HintPath>$(RoR2Profile)\BepInEx\core\0Harmony.dll</HintPath></Reference>
     <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(RoR2Profile)\BepInEx\core\MonoMod.RuntimeDetour.dll</HintPath></Reference>

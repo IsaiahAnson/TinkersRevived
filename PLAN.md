@@ -2,6 +2,8 @@
 
 Written 2026-12-06. Nothing is built. **He picked all five, A versions (2026-12-06).** Full design: `docs/superpowers/specs/2026-12-06-tinkers-revived-design.md`. Pick a version for each item (or skip it), and I'll write the full design for the ones you pick.
 
+> **Note (2026-12-25):** The TinkersSatchel Unofficial Patch preloader (`patcher/`) was later combined into this repository so the plugin and preloader patcher live and ship together as one mod. The historical planning notes below reflect the original split decision when work started.
+
 The numbers below are his last shipped defaults (TinkersSatchel 5.2.5). They stay the same unless you change them.
 
 ## What every version shares
