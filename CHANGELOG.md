@@ -4,6 +4,9 @@
 
 - Gup Ray is back (#4), enabled by default (turn it off with `[Gup Ray] Enabled = false`): a void red item corrupting TinkersSatchel's Shrink Ray. Hitting an enemy splits it into 2 smaller, weaker copies (`25%` health/damage, `50%` size/speed per split) via `BodySplitter`, propagating `CombatSquad` membership before quietly removing the original (no death event / Sacrifice farm).
 - New settings: `[Gup Ray] Enabled` (true), `SplitCooldown` (5), `SplitLimit` (20).
+- Item Drone is back (#5), enabled by default (turn it off with `[Item Drone] Enabled = false`): clones Equipment Drone with a scrapper-style item picker (`up to 5 white, 3 green, or 1 other allowed permanent item`), shares fed items within `60 m` via a safe `ItemShareController` subclass, registers `canScrap = false` and `canCombine = false` for Alloyed Collective safety, persists across stages, and returns fed items to the player on death.
+- New settings: `[Item Drone] Enabled` (true), `ShareRange` (60), `ShareCheckFrequency` (1), `ShareWithMinions` (false), `ReturnItemsOnDeath` (true).
+- Adds `R2API.Prefab` and `R2API.Director` hard dependencies.
 - Version bumped to `0.4.0` because new registered content changes the multiplayer compatibility check.
 
 ## 0.3.0

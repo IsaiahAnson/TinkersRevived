@@ -26,7 +26,7 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | Mostly-Tame Mimic | 0.2.0, enabled by default |
 | Scavenger's Rucksack | 0.3.0, enabled by default |
 | Gup Ray | 0.4.0, enabled by default |
-| Item Drone | planned |
+| Item Drone | 0.4.0, enabled by default |
 
 **Artifact of Reconfiguration:** start with 3 equipment slots. Equipment is used up instead of recharging, and equipment barrels are more common. Hold interact and press your equipment key to switch slots.
 - Only players' equipment is used up. Equipment Drones and monsters keep theirs.
@@ -50,6 +50,12 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 - Respects a per-attacker `SplitCooldown` (`5 s`) and stops splitting once the monster team hits `SplitLimit` (`20`). Bosses `Brother`, `VoidRaidCrab`, and `ScavLunar` are excluded.
 - Propagates teleporter boss-group (`CombatSquad`) membership to both copies before quietly removing the original (no death event, so Artifact of Sacrifice cannot farm splits).
 
+**Item Drone:** a broken drone that spawns in the Drones director category (weight 2, Equipment Drone cost). Interact to feed it an allowed permanent item (`up to 5 white, 3 green, or 1 red/boss`; no lunar/void/scrap/consumed/summons).
+- Enabled by default. Set `[Item Drone] Enabled = false` to turn it off (keeps it out of director spawns and disables feeding/sharing).
+- Shares fed items with nearby players within `ShareRange` (`60 m`) using a safe `ItemShareController` subclass (`ShareWithMinions = false` by default).
+- Keeps `canScrap = false` and `canCombine = false` so Alloyed Collective drone scrappers/combiners cannot duplicate stored items.
+- Persists items across stages and returns them to the player who fed them on death (`ReturnItemsOnDeath = true`; drops as non-Command pickups if that player is gone).
+
 ### Plugin settings
 
 `BepInEx\config\Mentalize.TinkersRevived.cfg`:
@@ -70,6 +76,11 @@ It contains none of TinkersSatchel's code or files, and it never changes Tinkers
 | `[Gup Ray] Enabled` | true | Off: Gup Ray never drops, doesn't corrupt Shrink Ray, and held Gup Rays do nothing |
 | `[Gup Ray] SplitCooldown` | 5 | Seconds before the same attacker can trigger another Gup Ray split (0.5 to 60) |
 | `[Gup Ray] SplitLimit` | 20 | Stop splitting once the monster team has at least this many living members (2 to 100) |
+| `[Item Drone] Enabled` | true | Off: Item Drone never spawns and existing Item Drones won't share or accept items |
+| `[Item Drone] ShareRange` | 60 | Radius in meters within which Item Drone shares its fed items (5 to 1000) |
+| `[Item Drone] ShareCheckFrequency` | 1 | Seconds between Item Drone share range updates (0.25 to 10) |
+| `[Item Drone] ShareWithMinions` | false | On: share fed items with players' minions as well as players |
+| `[Item Drone] ReturnItemsOnDeath` | true | On: return fed items to the player who fed them when the drone dies |
 
 The artifact itself is turned on in the lobby, like any artifact. The Rucksack's section has no apostrophe, because BepInEx doesn't allow one in a section name.
 

@@ -19,7 +19,7 @@ namespace ReviveTest
 {
     public static partial class Program
     {
-        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact", "barrels", "mimic", "rucksack", "gupray" };
+        public static readonly string[] Modes = { "meta", "settings", "art", "slots", "artifact", "barrels", "mimic", "rucksack", "gupray", "itemdrone" };
 
         static int failures, skips;
         static string profile, managed, root;
@@ -63,6 +63,7 @@ namespace ReviveTest
                     case "mimic": MimicMode(); break;
                     case "rucksack": RucksackMode(); break;
                     case "gupray": GupRayMode(); break;
+                    case "itemdrone": ItemDroneMode(); break;
                     default:
                         Console.WriteLine("unknown mode; pick one of: " + string.Join(" ", Modes));
                         return 2;
@@ -113,7 +114,7 @@ namespace ReviveTest
             resolver.AddSearchDirectory(managed);
             resolver.AddSearchDirectory(Path.Combine(profile, "core"));
             resolver.AddSearchDirectory(Path.GetDirectoryName(path));
-            foreach (var module in new[] { "Core", "ContentManagement", "Items", "Language" })
+            foreach (var module in new[] { "Core", "ContentManagement", "Items", "Language", "Prefab", "Director" })
             {
                 var dir = Path.GetDirectoryName(R2ApiDll(module));
                 if (Directory.Exists(dir)) resolver.AddSearchDirectory(dir);
@@ -150,7 +151,7 @@ namespace ReviveTest
                               hard: a.ConstructorArguments.Count < 2 || Convert.ToInt32(a.ConstructorArguments[1].Value) == 1))
                 .ToList();
             Check("hard dependency on com.ThinkInvisible.TinkersSatchel", deps.Any(d => d.guid == "com.ThinkInvisible.TinkersSatchel" && d.hard));
-            foreach (var module in new[] { "Core", "ContentManagement", "Items", "Language" })
+            foreach (var module in new[] { "Core", "ContentManagement", "Items", "Language", "Prefab", "Director" })
             {
                 var path = R2ApiDll(module);
                 if (!File.Exists(path)) { Skip("R2API " + module + " not installed: " + path); continue; }
@@ -183,7 +184,8 @@ namespace ReviveTest
             Check("manifest version_number is 0.4.0", Field("version_number") == "0.4.0");
             Check("manifest description is under 250 characters", Field("description").Length > 0 && Field("description").Length < 250);
             foreach (var dep in new[] { "ThinkInvis-TinkersSatchel-6.0.1", "RiskofThunder-R2API_Core-5.3.0", "RiskofThunder-R2API_ContentManagement-1.1.0",
-                                        "RiskofThunder-R2API_Items-1.0.8", "RiskofThunder-R2API_Language-1.1.0" })
+                                        "RiskofThunder-R2API_Items-1.0.8", "RiskofThunder-R2API_Language-1.1.0", "RiskofThunder-R2API_Prefab-1.1.1",
+                                        "RiskofThunder-R2API_Director-3.1.3" })
                 Check("manifest depends on " + dep, manifest.Contains("\"" + dep + "\""));
         }
 
@@ -240,11 +242,22 @@ namespace ReviveTest
                 foreach (var key in new[] { "Enabled", "SplitCooldown", "SplitLimit" })
                     Check("the Gup Ray section writes " + key, Regex.IsMatch(text, @"\[Gup Ray\][\s\S]*^" + key + " = ", RegexOptions.Multiline));
 
+                // Item Drone
+                Check("the file has an [Item Drone] section", text.Contains("[Item Drone]"));
+                Check("Item Drone Enabled defaults to true", s.ItemDroneEnabled == true);
+                Check("Item Drone ShareRange defaults to 60", s.ItemDroneShareRange == 60f);
+                Check("Item Drone ShareCheckFrequency defaults to 1", s.ItemDroneShareCheckFrequency == 1f);
+                Check("Item Drone ShareWithMinions defaults to false", s.ItemDroneShareWithMinions == false);
+                Check("Item Drone ReturnItemsOnDeath defaults to true", s.ItemDroneReturnItemsOnDeath == true);
+                foreach (var key in new[] { "Enabled", "ShareRange", "ShareCheckFrequency", "ShareWithMinions", "ReturnItemsOnDeath" })
+                    Check("the Item Drone section writes " + key, Regex.IsMatch(text, @"\[Item Drone\][\s\S]*^" + key + " = ", RegexOptions.Multiline));
+
                 var path2 = Path.Combine(dir, "out-of-range.cfg");
                 File.WriteAllText(path2, "[Artifact of Reconfiguration]\nExtraSlots = 50\nExtraEquipmentSpawns = -4\nMultishopChance = 3\n"
                     + "[Mostly-Tame Mimic]\nScrambleSeconds = 0\nSpikiness = 2\n"
                     + "[Scavengers Rucksack]\nDropChance = 2\n"
-                    + "[Gup Ray]\nSplitCooldown = 0\nSplitLimit = 1\n");
+                    + "[Gup Ray]\nSplitCooldown = 0\nSplitLimit = 1\n"
+                    + "[Item Drone]\nShareRange = 9999\nShareCheckFrequency = 0\n");
                 var s2 = Settings.Bind(new ConfigFile(path2, true));
                 Check("ExtraSlots above 10 reads back as 10", s2.ExtraSlots == 10);
                 Check("ExtraEquipmentSpawns below 0 reads back as 0", s2.ExtraEquipmentSpawns == 0);
@@ -254,6 +267,8 @@ namespace ReviveTest
                 Check("Rucksack DropChance above 1 reads back as 1", s2.RucksackDropChance == 1f);
                 Check("Gup Ray SplitCooldown below 0.5 reads back as 0.5", s2.GupRaySplitCooldown == 0.5f);
                 Check("Gup Ray SplitLimit below 2 reads back as 2", s2.GupRaySplitLimit == 2);
+                Check("Item Drone ShareRange above 1000 reads back as 1000", s2.ItemDroneShareRange == 1000f);
+                Check("Item Drone ShareCheckFrequency below 0.25 reads back as 0.25", s2.ItemDroneShareCheckFrequency == 0.25f);
             }
             finally
             {
@@ -288,9 +303,10 @@ namespace ReviveTest
             var keys = lines.Where(l => l.StartsWith("key ")).Select(l => l.Substring(4).Trim()).ToList();
             Check("AssetPaths.All matches the bundle lines of tools\\asset-paths.txt",
                 bundlePaths.Count == AssetPaths.All.Length && new HashSet<string>(AssetPaths.All).SetEquals(bundlePaths));
-            Check("the five Addressables keys match the key lines of tools\\asset-paths.txt",
-                keys.Count == 5 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon,
-                    AssetPaths.PlaceholderModel, AssetPaths.GupSplitEffect }.SetEquals(keys));
+            Check("the ten Addressables keys match the key lines of tools\\asset-paths.txt",
+                keys.Count == 10 && new HashSet<string> { AssetPaths.EquipmentBarrelCard, AssetPaths.EquipmentMultishopCard, AssetPaths.PlaceholderIcon,
+                    AssetPaths.PlaceholderModel, AssetPaths.GupSplitEffect, AssetPaths.EquipmentDroneBody, AssetPaths.EquipmentDroneMaster,
+                    AssetPaths.EquipmentDroneBroken, AssetPaths.EquipmentDroneSpawnCard, AssetPaths.ScrapperPickerPanel }.SetEquals(keys));
             Check("PlaceholderModel is the game's mystery pickup model", AssetPaths.PlaceholderModel == "RoR2/Base/Mystery/PickupMystery.prefab");
         }
 

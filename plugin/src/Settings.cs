@@ -10,6 +10,7 @@ namespace TinkersRevived
         const string Mimic = "Mostly-Tame Mimic";
         const string Rucksack = "Scavengers Rucksack"; // BepInEx refuses an apostrophe in a section name
         const string GupRay = "Gup Ray";
+        const string ItemDrone = "Item Drone";
 
         ConfigEntry<bool> debugLog;
         ConfigEntry<int> extraSlots, extraEquipmentSpawns;
@@ -22,6 +23,8 @@ namespace TinkersRevived
         ConfigEntry<bool> gupRayEnabled;
         ConfigEntry<float> gupRaySplitCooldown;
         ConfigEntry<int> gupRaySplitLimit;
+        ConfigEntry<bool> itemDroneEnabled, itemDroneShareWithMinions, itemDroneReturnItemsOnDeath;
+        ConfigEntry<float> itemDroneShareRange, itemDroneShareCheckFrequency;
 
         public bool DebugLog => debugLog.Value;
         public int ExtraSlots => extraSlots.Value;
@@ -37,6 +40,11 @@ namespace TinkersRevived
         public bool GupRayEnabled => gupRayEnabled.Value;
         public float GupRaySplitCooldown => gupRaySplitCooldown.Value;
         public int GupRaySplitLimit => gupRaySplitLimit.Value;
+        public bool ItemDroneEnabled => itemDroneEnabled.Value;
+        public float ItemDroneShareRange => itemDroneShareRange.Value;
+        public float ItemDroneShareCheckFrequency => itemDroneShareCheckFrequency.Value;
+        public bool ItemDroneShareWithMinions => itemDroneShareWithMinions.Value;
+        public bool ItemDroneReturnItemsOnDeath => itemDroneReturnItemsOnDeath.Value;
 
         public static Settings Bind(ConfigFile file)
         {
@@ -84,6 +92,19 @@ namespace TinkersRevived
             s.gupRaySplitLimit = file.Bind(GupRay, "SplitLimit", 20, new ConfigDescription(
                 "Stop splitting once the monster team has at least this many living members. Host setting.",
                 new AcceptableValueRange<int>(2, 100)));
+
+            s.itemDroneEnabled = file.Bind(ItemDrone, "Enabled", true,
+                "Off: Item Drone never spawns and existing Item Drones won't share or accept items. Host setting.");
+            s.itemDroneShareRange = file.Bind(ItemDrone, "ShareRange", 60f, new ConfigDescription(
+                "Radius in meters within which Item Drone shares its fed items. Host setting.",
+                new AcceptableValueRange<float>(5f, 1000f)));
+            s.itemDroneShareCheckFrequency = file.Bind(ItemDrone, "ShareCheckFrequency", 1f, new ConfigDescription(
+                "Seconds between Item Drone share range updates. Host setting.",
+                new AcceptableValueRange<float>(0.25f, 10f)));
+            s.itemDroneShareWithMinions = file.Bind(ItemDrone, "ShareWithMinions", false,
+                "On: share fed items with players' minions as well as players. Host setting.");
+            s.itemDroneReturnItemsOnDeath = file.Bind(ItemDrone, "ReturnItemsOnDeath", true,
+                "On: return fed items to the player who fed them when the drone dies (drops them if that player is gone). Host setting.");
             return s;
         }
 

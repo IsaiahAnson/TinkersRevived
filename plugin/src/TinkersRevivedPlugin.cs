@@ -12,6 +12,8 @@ namespace TinkersRevived
     [BepInDependency(R2API.ContentManagement.R2APIContentManager.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(R2API.ItemAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(R2API.LanguageAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(R2API.PrefabAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(R2API.DirectorAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.EveryoneNeedSameModVersion)]
     public sealed class TinkersRevivedPlugin : BaseUnityPlugin
     {
@@ -39,6 +41,8 @@ namespace TinkersRevived
             var harmony = new HarmonyLib.Harmony(Guid);
             GupRayItem.Register();
             GupRayItem.Hook(harmony);
+            ItemDrone.Register();
+            ItemDrone.Hook();
         }
     }
 }

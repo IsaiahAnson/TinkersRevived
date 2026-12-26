@@ -2,13 +2,15 @@
   "name": "TinkersRevived",
   "version_number": "0.4.0",
   "website_url": "https://github.com/IsaiahAnson/TinkersRevived",
-  "description": "Patches TinkersSatchel 6.0.1 for RoR2 1.5.x and revives Artifact of Reconfiguration, Mostly-Tame Mimic, Scavenger's Rucksack and Gup Ray. Needs TinkersSatchel; contains none of its files. Not made by ThinkInvis.",
+  "description": "Patches TinkersSatchel 6.0.1 for RoR2 1.5.x and revives Artifact of Reconfiguration, Mostly-Tame Mimic, Scavenger's Rucksack, Gup Ray and Item Drone. Needs TinkersSatchel; contains none of its files. Not made by ThinkInvis.",
   "dependencies": [
     "bbepis-BepInExPack-5.4.2122",
     "ThinkInvis-TinkersSatchel-6.0.1",
     "RiskofThunder-R2API_Core-5.3.0",
     "RiskofThunder-R2API_ContentManagement-1.1.0",
     "RiskofThunder-R2API_Items-1.0.8",
-    "RiskofThunder-R2API_Language-1.1.0"
+    "RiskofThunder-R2API_Language-1.1.0",
+    "RiskofThunder-R2API_Prefab-1.1.1",
+    "RiskofThunder-R2API_Director-3.1.3"
   ]
 }
