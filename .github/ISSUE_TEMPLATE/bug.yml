@@ -1,7 +1,10 @@
 name: Bug
-description: Something doesn't work as it should
+description: Something doesn't work as it should in Tinkers Revived or its TinkersSatchel patcher
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: Please report problems here, not to ThinkInvis.
   - type: textarea
     id: what
     attributes:
@@ -18,9 +21,23 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version
-      description: The version of this project, and of the game or system it runs on.
+      label: Versions
+      description: The game, TinkersSatchel and Tinkers Revived.
+      placeholder: "game 1.5.1, TinkersSatchel 6.0.1, Tinkers Revived 0.3.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: players
+    attributes:
+      label: Single player or multiplayer?
+      options:
+        - Single player
+        - Multiplayer, I was hosting
+        - Multiplayer, I joined
+    validations:
+      required: true
   - type: textarea
     id: media
     attributes:
-      label: Screenshots, clips or logs
+      label: Log file, screenshots or clips
+      description: Drag in BepInEx/LogOutput.log from your profile folder. It can include your Windows user name, so check it first if that matters to you.

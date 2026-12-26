@@ -4,7 +4,8 @@ tested without touching Default.
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\make_test_profile.ps1 [-From Default] [-To "Revived Test"] [-Refresh] [-DryRun]
 New profile: robocopy copies the whole profile folder, except LogOutput.log.
 -Refresh (the target exists): mirrors the source's BepInEx\plugins, BepInEx\patchers, BepInEx\config and mods.yml
-into it, keeping Tinkers Revived's own folder (plugins\Mentalize-TinkersRevived) and its config file.
+into it, keeping Tinkers Revived's own folders (plugins\Mentalize-TinkersRevived and patchers\Mentalize-TinkersRevived)
+and both of its config files (Mentalize.TinkersRevived.cfg and Mentalize.TinkersSatchelUnofficialPatch.cfg).
 Refuses while Risk of Rain 2 is running, and inside the Claude desktop package (start it through Win32_Process Create).
 -DryRun lists what it would copy (robocopy /L) and changes nothing.
 Log: dist\install.log; the run's last line is "RESULT ok", "RESULT dry run ok" or "RESULT failed: <why>".
@@ -20,7 +21,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $logFile = Join-Path $repo "dist\install.log"
 New-Item -ItemType Directory -Force -Path (Split-Path $logFile) | Out-Null
 $keepFolder = "Mentalize-TinkersRevived"
-$keepConfig = "Mentalize.TinkersRevived.cfg"
+$keepConfigs = @("Mentalize.TinkersRevived.cfg", "Mentalize.TinkersSatchelUnofficialPatch.cfg")
 
 function Write-Log([string]$msg) {
     $line = "{0}  {1}" -f (Get-Date -Format "yyyy-MM-dd h:mm:ss tt"), $msg
@@ -78,7 +79,7 @@ try {
         foreach ($sub in "BepInEx\plugins", "BepInEx\patchers") {
             Invoke-Robocopy (Join-Path $src $sub) (Join-Path $dst $sub) @("/MIR", "/XD", $keepFolder)
         }
-        Invoke-Robocopy (Join-Path $src "BepInEx\config") (Join-Path $dst "BepInEx\config") @("/MIR", "/XF", $keepConfig)
+        Invoke-Robocopy (Join-Path $src "BepInEx\config") (Join-Path $dst "BepInEx\config") (@("/MIR", "/XF") + $keepConfigs)
         Invoke-Robocopy $src $dst @("mods.yml")
     }
 

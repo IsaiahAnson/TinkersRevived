@@ -8,6 +8,7 @@ namespace TinkersRevived
         const string General = "General";
         const string Artifact = "Artifact of Reconfiguration";
         const string Mimic = "Mostly-Tame Mimic";
+        const string Rucksack = "Scavengers Rucksack"; // BepInEx refuses an apostrophe in a section name
 
         ConfigEntry<bool> debugLog;
         ConfigEntry<int> extraSlots, extraEquipmentSpawns;
@@ -15,6 +16,8 @@ namespace TinkersRevived
         ConfigEntry<bool> mimicEnabled;
         ConfigEntry<float> mimicScrambleSeconds, mimicSpikiness, weightWhite, weightGreen, weightRed, weightBoss, weightLunar, weightOther;
         ConfigEntry<string> mimicExclude;
+        ConfigEntry<bool> rucksackEnabled;
+        ConfigEntry<float> rucksackDropChance;
 
         public bool DebugLog => debugLog.Value;
         public int ExtraSlots => extraSlots.Value;
@@ -25,6 +28,8 @@ namespace TinkersRevived
         public float MimicSpikiness => mimicSpikiness.Value;
         public MimicWeights MimicWeights => new MimicWeights(weightWhite.Value, weightGreen.Value, weightRed.Value, weightBoss.Value, weightLunar.Value, weightOther.Value);
         public string MimicExclude => mimicExclude.Value;
+        public bool RucksackEnabled => rucksackEnabled.Value;
+        public float RucksackDropChance => rucksackDropChance.Value;
 
         public static Settings Bind(ConfigFile file)
         {
@@ -57,6 +62,12 @@ namespace TinkersRevived
             s.weightOther = BindWeight(file, "WeightOther", 0f, "any other tier (food, cursed and so on)");
             s.mimicExclude = file.Bind(Mimic, "Exclude", MimicRules.DefaultExcludeText,
                 "Internal item names Mimic never copies, comma-separated. Host setting.");
+
+            s.rucksackEnabled = file.Bind(Rucksack, "Enabled", false,
+                "Off: Scavenger's Rucksack never drops, and Rucksacks already held give no equipment sets and don't switch sets. Host setting.");
+            s.rucksackDropChance = file.Bind(Rucksack, "DropChance", 0.05f, new ConfigDescription(
+                "Chance that each item a Scavenger's backpack drops becomes a Scavenger's Rucksack. 0.05 = 5%. Host setting.",
+                new AcceptableValueRange<float>(0f, 1f)));
             return s;
         }
 

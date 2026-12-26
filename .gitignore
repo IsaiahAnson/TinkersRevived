@@ -4,6 +4,7 @@ dist/
 tests/**/bin/
 tests/**/obj/
 .superpowers/
+*.zip
 *.user
 .vs/
 __pycache__/

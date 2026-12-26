@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- BepInEx 5 plugin for Risk of Rain 2 1.5.x. Build: dotnet build -c Release -->
+  <!-- BepInEx 5 preloader patcher for Risk of Rain 2. Build: dotnet build -c Release -->
   <PropertyGroup>
-    <!-- netstandard2.1 is what ships to the game; net472 exists so tests\revivetest can run on Windows' .NET Framework. -->
+    <!-- netstandard2.1 is what ships to the game; net472 exists so tests\patchtest can run on Windows' .NET Framework. -->
     <TargetFrameworks>netstandard2.1;net472</TargetFrameworks>
-    <AssemblyName>TinkersRevived</AssemblyName>
-    <RootNamespace>TinkersRevived</RootNamespace>
+    <AssemblyName>TinkersSatchelUnofficialPatch</AssemblyName>
+    <RootNamespace>TinkersSatchelUnofficialPatch</RootNamespace>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.2.0</Version>
-    <Description>Brings back content TinkersSatchel 6.0 removed, as a separate plugin. Contains none of TinkersSatchel's code or files.</Description>
+    <Version>0.3.0</Version>
+    <Description>Preloader patcher component of Tinkers Revived: lets TinkersSatchel 6.0.1 finish loading and fixes its hooks on Risk of Rain 2 1.5.x. Contains none of TinkersSatchel's code or files.</Description>
     <Authors>Isaiah Anson (Mentalize)</Authors>
     <Company>Isaiah Anson (Mentalize)</Company>
     <Copyright>Copyright (c) 2026 Isaiah Anson (Mentalize). GPL-3.0 License.</Copyright>
@@ -18,12 +18,12 @@
     <!-- Keep local folder paths out of the DLL and PDB. -->
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
-    <!-- BepInEx.dll is marked x86; this plugin is AnyCPU on purpose, like every BepInEx 5 mod. -->
+    <!-- BepInEx.dll is marked x86; this patcher is AnyCPU on purpose, like every BepInEx 5 mod. -->
     <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
-    <!-- References come from a mod manager profile that has BepInExPack, R2API and TinkersSatchel installed. Override with -p:RoR2Profile=... -->
+    <!-- References come from a mod manager profile that has BepInExPack installed. Override with -p:RoR2Profile=... -->
     <RoR2Profile Condition="'$(RoR2Profile)' == ''">$(APPDATA)\Thunderstore Mod Manager\DataFolder\RiskOfRain2\profiles\Default</RoR2Profile>
+    <!-- Unity's core module, not shipped: used at run time only (the run check and the taunt body lookup). Override with -p:RoR2Managed=... -->
     <RoR2Managed Condition="'$(RoR2Managed)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2\Risk of Rain 2_Data\Managed</RoR2Managed>
-    <R2API>$(RoR2Profile)\BepInEx\plugins</R2API>
   </PropertyGroup>
 
   <!-- Thunderstore AI disclosure: wiki.thunderstore.io/llms-and-ai-generated-files -->
@@ -41,29 +41,12 @@
     <Reference Include="netstandard"><HintPath>$(RoR2Managed)\netstandard.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
-  <!-- The test harness (its own project), the scripts and the docs live under this folder: keep them out of this build. -->
-  <ItemGroup>
-    <Compile Remove="tests\**;tools\**;dist\**;docs\**;.superpowers\**" />
-    <None Remove="tests\**;tools\**;dist\**;docs\**;.superpowers\**" />
-  </ItemGroup>
-
   <ItemGroup>
     <Reference Include="BepInEx"><HintPath>$(RoR2Profile)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(RoR2Profile)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(RoR2Profile)\BepInEx\core\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(RoR2Profile)\BepInEx\core\MonoMod.RuntimeDetour.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="MonoMod.Utils"><HintPath>$(RoR2Profile)\BepInEx\core\MonoMod.Utils.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="RoR2"><HintPath>$(RoR2Managed)\RoR2.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="HGCSharpUtils"><HintPath>$(RoR2Managed)\HGCSharpUtils.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(RoR2Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(RoR2Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(RoR2Managed)\UnityEngine.AssetBundleModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Unity.Addressables"><HintPath>$(RoR2Managed)\Unity.Addressables.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Unity.ResourceManager"><HintPath>$(RoR2Managed)\Unity.ResourceManager.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="com.unity.multiplayer-hlapi.Runtime"><HintPath>$(RoR2Managed)\com.unity.multiplayer-hlapi.Runtime.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="R2API.Core"><HintPath>$(R2API)\RiskofThunder-R2API_Core\R2API.Core\R2API.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="R2API.ContentManagement"><HintPath>$(R2API)\RiskofThunder-R2API_ContentManagement\R2API.ContentManagement\R2API.ContentManagement.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="R2API.Items"><HintPath>$(R2API)\RiskofThunder-R2API_Items\R2API.Items\R2API.Items.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="R2API.Language"><HintPath>$(R2API)\RiskofThunder-R2API_Language\R2API.Language\R2API.Language.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
