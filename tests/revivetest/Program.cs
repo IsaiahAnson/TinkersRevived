@@ -214,7 +214,7 @@ namespace ReviveTest
 
                 // Mostly-Tame Mimic
                 Check("the file has a [Mostly-Tame Mimic] section", text.Contains("[Mostly-Tame Mimic]"));
-                Check("Mimic Enabled defaults to false", s.MimicEnabled == false);
+                Check("Mimic Enabled defaults to true", s.MimicEnabled == true);
                 Check("Mimic ScrambleSeconds defaults to 15", s.MimicScrambleSeconds == 15f);
                 Check("Mimic Spikiness defaults to 0.8", s.MimicSpikiness == 0.8f);
                 Check("Mimic weights default to white 0.8, green 0.2, red 0.1, boss 0.05, lunar 0.05, other 0",
@@ -226,7 +226,7 @@ namespace ReviveTest
 
                 // Scavenger's Rucksack
                 Check("the file has a [Scavengers Rucksack] section", text.Contains("[Scavengers Rucksack]"));
-                Check("Rucksack Enabled defaults to false", s.RucksackEnabled == false);
+                Check("Rucksack Enabled defaults to true", s.RucksackEnabled == true);
                 Check("Rucksack DropChance defaults to 0.05", s.RucksackDropChance == 0.05f);
                 foreach (var key in new[] { "Enabled", "DropChance" })
                     Check("the Rucksack section writes " + key, Regex.IsMatch(text, @"\[Scavengers Rucksack\][\s\S]*^" + key + " = ", RegexOptions.Multiline));

@@ -46,7 +46,7 @@ namespace TinkersRevived
                 "Chance that an extra equipment spawn is a multishop instead of a barrel. Host setting.",
                 new AcceptableValueRange<float>(0f, 1f)));
 
-            s.mimicEnabled = file.Bind(Mimic, "Enabled", false,
+            s.mimicEnabled = file.Bind(Mimic, "Enabled", true,
                 "Off: Mostly-Tame Mimic never drops and Mimics already held do nothing. Host setting.");
             s.mimicScrambleSeconds = file.Bind(Mimic, "ScrambleSeconds", 15f, new ConfigDescription(
                 "Seconds between reshuffles of what each Mimic copies. Host setting.",
@@ -63,7 +63,7 @@ namespace TinkersRevived
             s.mimicExclude = file.Bind(Mimic, "Exclude", MimicRules.DefaultExcludeText,
                 "Internal item names Mimic never copies, comma-separated. Host setting.");
 
-            s.rucksackEnabled = file.Bind(Rucksack, "Enabled", false,
+            s.rucksackEnabled = file.Bind(Rucksack, "Enabled", true,
                 "Off: Scavenger's Rucksack never drops, and Rucksacks already held give no equipment sets and don't switch sets. Host setting.");
             s.rucksackDropChance = file.Bind(Rucksack, "DropChance", 0.05f, new ConfigDescription(
                 "Chance that each item a Scavenger's backpack drops becomes a Scavenger's Rucksack. 0.05 = 5%. Host setting.",
