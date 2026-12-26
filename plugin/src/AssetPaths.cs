@@ -31,5 +31,10 @@ namespace TinkersRevived
         public const string PlaceholderIcon = "RoR2/Base/Common/MiscIcons/texMysteryIcon.png";
         public const string PlaceholderModel = "RoR2/Base/Mystery/PickupMystery.prefab";
         public const string GupSplitEffect = "RoR2/DLC1/Gup/GupExplosion.prefab";
+        public const string EquipmentDroneBody = "RoR2/Base/Drones/EquipmentDroneBody.prefab";
+        public const string EquipmentDroneMaster = "RoR2/Base/Drones/EquipmentDroneMaster.prefab";
+        public const string EquipmentDroneBroken = "RoR2/Base/Drones/EquipmentDroneBroken.prefab";
+        public const string EquipmentDroneSpawnCard = "RoR2/Base/Drones/iscBrokenEquipmentDrone.asset";
+        public const string ScrapperPickerPanel = "RoR2/Base/Scrapper/ScrapperPickerPanel.prefab";
     }
 }
